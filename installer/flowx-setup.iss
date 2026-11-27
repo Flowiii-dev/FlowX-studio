@@ -1,5 +1,5 @@
 #define AppName "FlowX"
-#define AppVersion "1.1.3"
+#define AppVersion "1.1.4"
 [Setup]
 AppId={{6ECA7A4B-FA3C-4D47-B702-6F6ADAE8D426}
 AppName={#AppName}
@@ -36,3 +36,4 @@ Name: "{autodesktop}\FlowX"; Filename: "{app}\FlowX.exe"; WorkingDir: "{app}"; T
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FlowX"; ValueData: """{app}\FlowX.exe"""; Flags: uninsdeletevalue; Tasks: startup
+

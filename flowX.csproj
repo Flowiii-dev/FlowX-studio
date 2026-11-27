@@ -11,7 +11,7 @@
     <AssemblyName>FlowX</AssemblyName>
     <ApplicationIcon>Resources\Logos\Icon-Ember.ico</ApplicationIcon>
     <RootNamespace>flowX</RootNamespace>
-    <Version>1.1.3</Version>
+    <Version>1.1.4</Version>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="Packs\Crosshairs\*.json" CopyToOutputDirectory="PreserveNewest" />
@@ -20,3 +20,4 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />
   </ItemGroup>
 </Project>
+
