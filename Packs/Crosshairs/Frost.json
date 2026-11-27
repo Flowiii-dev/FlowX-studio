@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Frost",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  10,
+    "thickness":  3,
+    "centerGap":  6,
+    "outlineThickness":  1.5,
+    "color":  "#FFB78CFF",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  false,
+    "centerDotSize":  3,
+    "centerDotColor":  "#FFFF5C5C"
+}

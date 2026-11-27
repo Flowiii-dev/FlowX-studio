@@ -1,0 +1,17 @@
+﻿{
+  "name": "Cyan",
+  "description": "Cool cyan competitive reticle that pops on dark scenes",
+  "version": 1,
+  "lineLength": 10,
+  "thickness": 2,
+  "centerGap": 4,
+  "outlineThickness": 1,
+  "color": "#FF55C7F4",
+  "outlineColor": "#FF0A1720",
+  "opacity": 1.0,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": false,
+  "centerDotSize": 2,
+  "centerDotColor": "#FF55C7F4"
+}

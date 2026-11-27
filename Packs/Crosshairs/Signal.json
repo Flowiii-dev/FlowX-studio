@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Signal",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  12,
+    "thickness":  1,
+    "centerGap":  2,
+    "outlineThickness":  0.5,
+    "color":  "#FFFF5C5C",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  false,
+    "centerDotSize":  4,
+    "centerDotColor":  "#FF55C7F4"
+}

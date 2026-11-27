@@ -1,0 +1,55 @@
+<UserControl x:Class="flowX.Studios.AddInsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="28,20,28,28">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,18">
+            <TextBlock Text="FLOWX ADD-INS" Foreground="{DynamicResource AccentSoftBrush}" FontSize="10" FontWeight="Bold" />
+            <TextBlock Text="Tools for your setup" Foreground="{DynamicResource TextBrush}" FontSize="26" FontWeight="SemiBold" Margin="0,5,0,4" />
+            <TextBlock Text="Jump into a workspace from one place. Each tool opens with your existing settings." Foreground="{DynamicResource MutedBrush}" FontSize="12" />
+        </StackPanel>
+        <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid Margin="2,0,2,17">
+                    <StackPanel>
+                        <TextBlock Text="AVAILABLE TOOLS" Foreground="{DynamicResource TextBrush}" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="Built into flowX and ready to use" Foreground="{DynamicResource MutedBrush}" FontSize="10" Margin="0,3,0,0" />
+                    </StackPanel>
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#193A36" CornerRadius="5" Padding="9,6">
+                        <TextBlock Text="3 READY" Foreground="#7CE3BC" FontSize="9" FontWeight="Bold" />
+                    </Border>
+                </Grid>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding AddIns}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Width="278" MinHeight="222" Background="{DynamicResource PanelRaisedBrush}" BorderBrush="#2A4057" BorderThickness="1" CornerRadius="10" Padding="16" Margin="2,2,12,12">
+                                    <Grid>
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                        <Grid>
+                                            <Border Width="42" Height="42" CornerRadius="9" Background="#27364A" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding Icon}" Foreground="{DynamicResource AccentSoftBrush}" FontSize="23" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#193A36" CornerRadius="4" Padding="7,4">
+                                                <TextBlock Text="{Binding Badge}" Foreground="#7CE3BC" FontSize="8" FontWeight="Bold" />
+                                            </Border>
+                                        </Grid>
+                                        <StackPanel Grid.Row="1" Margin="0,14,0,15">
+                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" FontSize="16" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Description}" Foreground="{DynamicResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                        </StackPanel>
+                                        <Button Grid.Row="2" Content="Open tool  →" HorizontalAlignment="Left" Style="{StaticResource ActionButton}" Padding="11,7"
+                                                Command="{Binding DataContext.OpenAddInCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Section}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Grid.Row="2" Text="More add-ins can be added as your flowX toolkit grows." Foreground="{DynamicResource MutedBrush}" FontSize="10" Margin="2,12,0,0" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

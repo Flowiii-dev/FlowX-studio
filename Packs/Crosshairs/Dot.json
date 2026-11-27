@@ -1,0 +1,17 @@
+﻿{
+  "name": "Dot",
+  "description": "A bright central dot with a subtle outline",
+  "version": 1,
+  "lineLength": 0,
+  "thickness": 2,
+  "centerGap": 0,
+  "outlineThickness": 1,
+  "color": "#FFFFFFFF",
+  "outlineColor": "#FF0B111B",
+  "opacity": 1.0,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": true,
+  "centerDotSize": 4,
+  "centerDotColor": "#FFFF7A1A"
+}

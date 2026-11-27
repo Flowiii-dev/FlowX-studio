@@ -1,0 +1,17 @@
+﻿{
+  "name": "Compact",
+  "description": "Short arms and a minimal gap for a compact profile",
+  "version": 1,
+  "lineLength": 6,
+  "thickness": 2,
+  "centerGap": 2,
+  "outlineThickness": 0.8,
+  "color": "#FFFFFFFF",
+  "outlineColor": "#FF000000",
+  "opacity": 0.98,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": false,
+  "centerDotSize": 2,
+  "centerDotColor": "#FFFFFFFF"
+}

@@ -1,0 +1,17 @@
+﻿{
+  "name": "Neon",
+  "description": "Bright violet neon aesthetic with a precise central point",
+  "version": 1,
+  "lineLength": 11,
+  "thickness": 2,
+  "centerGap": 5,
+  "outlineThickness": 1,
+  "color": "#FFBD7BFF",
+  "outlineColor": "#FF211532",
+  "opacity": 1.0,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": true,
+  "centerDotSize": 2,
+  "centerDotColor": "#FFFF7A1A"
+}

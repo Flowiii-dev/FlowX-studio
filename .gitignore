@@ -1,0 +1,9 @@
+# Build outputs and local files
+bin/
+obj/
+publish/
+installer-package/
+iexpress-bundle/
+.vs/
+*.user
+*.suo

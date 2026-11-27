@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseSystemDrawing>true</UseSystemDrawing>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>FlowX</AssemblyName>
+    <ApplicationIcon>Resources\Logos\Icon-Ember.ico</ApplicationIcon>
+    <RootNamespace>flowX</RootNamespace>
+    <Version>1.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="Packs\Crosshairs\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources\Logos\*.jpg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources\Logos\*.ico" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />
+  </ItemGroup>
+</Project>
+

@@ -1,0 +1,17 @@
+﻿{
+  "name": "Precision",
+  "description": "Compact precision crosshair with a small gap",
+  "version": 1,
+  "lineLength": 8,
+  "thickness": 2,
+  "centerGap": 3,
+  "outlineThickness": 1,
+  "color": "#FFFFFFFF",
+  "outlineColor": "#FF000000",
+  "opacity": 1.0,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": false,
+  "centerDotSize": 2,
+  "centerDotColor": "#FFFFFFFF"
+}

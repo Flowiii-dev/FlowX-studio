@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Viper",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  8,
+    "thickness":  2,
+    "centerGap":  3,
+    "outlineThickness":  1,
+    "color":  "#FF55C7F4",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  false,
+    "centerDotSize":  2,
+    "centerDotColor":  "#FF6CE0A2"
+}

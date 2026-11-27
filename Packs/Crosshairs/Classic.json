@@ -1,0 +1,17 @@
+﻿{
+  "name": "Classic",
+  "description": "Traditional four-line reticle with a crisp black edge",
+  "version": 1,
+  "lineLength": 13,
+  "thickness": 3,
+  "centerGap": 5,
+  "outlineThickness": 1.2,
+  "color": "#FFFFE8C7",
+  "outlineColor": "#FF121923",
+  "opacity": 1.0,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": false,
+  "centerDotSize": 2,
+  "centerDotColor": "#FFFFFFFF"
+}

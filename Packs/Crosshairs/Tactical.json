@@ -1,0 +1,17 @@
+﻿{
+  "name": "Tactical",
+  "description": "High visibility amber reticle with a strong outline",
+  "version": 1,
+  "lineLength": 12,
+  "thickness": 3,
+  "centerGap": 4,
+  "outlineThickness": 2,
+  "color": "#FFFFB347",
+  "outlineColor": "#FF101820",
+  "opacity": 1.0,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": true,
+  "centerDotSize": 2,
+  "centerDotColor": "#FFFFFFFF"
+}

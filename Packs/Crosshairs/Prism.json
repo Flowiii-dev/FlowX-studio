@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Prism",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  8,
+    "thickness":  2,
+    "centerGap":  4,
+    "outlineThickness":  1,
+    "color":  "#FF6CE0A2",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  false,
+    "centerDotSize":  4,
+    "centerDotColor":  "#FFFFD166"
+}

@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Titan",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  16,
+    "thickness":  3,
+    "centerGap":  4,
+    "outlineThickness":  1.5,
+    "color":  "#FF6CE0A2",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  false,
+    "centerDotSize":  2,
+    "centerDotColor":  "#FFFFD166"
+}

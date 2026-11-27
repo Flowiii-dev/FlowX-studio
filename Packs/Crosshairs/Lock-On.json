@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Lock-On",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  8,
+    "thickness":  2,
+    "centerGap":  6,
+    "outlineThickness":  1,
+    "color":  "#FFB78CFF",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  false,
+    "centerDotSize":  4,
+    "centerDotColor":  "#FFFF5C5C"
+}

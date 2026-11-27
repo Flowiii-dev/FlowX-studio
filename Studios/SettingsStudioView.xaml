@@ -1,0 +1,20 @@
+<UserControl x:Class="flowX.Studios.SettingsStudioView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="clr-namespace:flowX.Controls">
+ <StackPanel Margin="34,28" MaxWidth="700" HorizontalAlignment="Left">
+  <TextBlock Text="SETTINGS" Foreground="{DynamicResource AccentSoftBrush}" FontSize="10" FontWeight="Bold"/>
+  <TextBlock Text="Color scheme" Foreground="{DynamicResource TextBrush}" FontSize="28" FontWeight="SemiBold" Margin="0,6,0,5"/>
+  <TextBlock Text="Choose an accent palette for FlowX. The choice updates the interface immediately." Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,18"/>
+  <ComboBox ItemsSource="{Binding Schemes}" SelectedItem="{Binding SelectedScheme}" Width="260" HorizontalAlignment="Left"/>
+  <StackPanel Visibility="{Binding IsCustomScheme, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,18,0,0"><TextBlock Text="Custom accent color" Foreground="{DynamicResource TextBrush}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8"/><controls:ColorPickerControl SelectedColor="{Binding CustomAccentColor, Mode=TwoWay}"/></StackPanel>
+  <TextBlock Text="Interface background" Foreground="{DynamicResource TextBrush}" FontSize="18" FontWeight="SemiBold" Margin="0,28,0,10"/>
+  <TextBlock Text="Choose a bright or dark surface. OLED uses true black; custom gradient lets you pick both ends." Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+  <ComboBox ItemsSource="{Binding BackgroundModes}" SelectedItem="{Binding BackgroundMode}" Width="260" HorizontalAlignment="Left"/>
+  <StackPanel Visibility="{Binding IsCustomBackground, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,12,0,0">
+   <TextBlock Text="Gradient start" Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/><controls:ColorPickerControl SelectedColor="{Binding CustomBackgroundStartColor, Mode=TwoWay}"/>
+   <TextBlock Text="Gradient end" Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,12,0,6"/><controls:ColorPickerControl SelectedColor="{Binding CustomBackgroundEndColor, Mode=TwoWay}"/>
+  </StackPanel>
+  <TextBlock Text="Tray and feedback" Foreground="{DynamicResource TextBrush}" FontSize="18" FontWeight="SemiBold" Margin="0,28,0,10"/>
+  <CheckBox Content="Show FlowX in the system tray" IsChecked="{Binding TrayEnabled}" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,10"/>
+  <CheckBox Content="Play sound effects for settings changes" IsChecked="{Binding SoundEffectsEnabled}" Foreground="{DynamicResource TextBrush}"/>
+  <CheckBox Content="Start FlowX when I sign in to Windows" IsChecked="{Binding StartWithWindows}" Foreground="{DynamicResource TextBrush}" Margin="0,10,0,0" ToolTip="Adds or removes FlowX from your personal Windows startup apps."/>
+ </StackPanel>
+</UserControl>

@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Zenith",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  6,
+    "thickness":  1,
+    "centerGap":  5,
+    "outlineThickness":  0.5,
+    "color":  "#FFFFD166",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  false,
+    "centerDotSize":  3,
+    "centerDotColor":  "#FFB78CFF"
+}

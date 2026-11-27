@@ -1,0 +1,291 @@
+﻿using System.IO;
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Input;
+using flowX.Models;
+using flowX.Services;
+
+namespace flowX.ViewModels;
+
+public sealed class MainViewModel : ViewModelBase
+{
+    private readonly PresetService _presetService;
+    private readonly OverlayService _overlay;
+    private object _currentPage;
+    private NavigationItem _selectedNavigation;
+    private PresetEntry? _selectedPreset;
+    private HotkeyChoice _selectedHotkey;
+    private HotkeyChoice _selectedScopeHotkey;
+    private string _hotkeyStatus = "Ctrl + Shift + F8 toggles the overlay";
+
+    public MainViewModel(PresetService presetService, OverlayService overlay)
+    {
+        _presetService = presetService;
+        _overlay = overlay;
+        CrosshairStudio = new CrosshairStudioViewModel(overlay);
+        CursorStudio = new CursorStudioViewModel();
+        ScopeStudio = new ScopeStudioViewModel(CrosshairStudio, overlay);
+        Settings = new SettingsViewModel();
+        Presets = new ObservableCollection<PresetEntry>(_presetService.LoadAll());
+        Library = new LibraryViewModel(Presets);
+        AddIns = new AddInsViewModel();
+        var firstPreset = Presets.FirstOrDefault(p => p.Name.Equals("Default", StringComparison.OrdinalIgnoreCase));
+        if (firstPreset is not null)
+        {
+            _selectedPreset = firstPreset;
+            CrosshairStudio.Config.CopyFrom(_presetService.Read(firstPreset));
+        }
+        Navigation = new ObservableCollection<NavigationItem>
+        {
+            new("Crosshair Studio", "⊹", "Crosshair"),
+            new("Cursor Studio", "⌖", "Cursor"),
+            new("Scope", "◎", "Scope"),
+            new("Settings", "⚙", "Settings")
+        };
+        _selectedNavigation = Navigation[0];
+        _currentPage = CrosshairStudio;
+        HotkeyChoices = new ObservableCollection<HotkeyChoice>
+        {
+            new("Ctrl + Shift + F8", Key.F8, ModifierKeys.Control | ModifierKeys.Shift),
+            new("Ctrl + Shift + F9", Key.F9, ModifierKeys.Control | ModifierKeys.Shift),
+            new("Ctrl + Shift + F10", Key.F10, ModifierKeys.Control | ModifierKeys.Shift),
+            new("Ctrl + Alt + F8", Key.F8, ModifierKeys.Control | ModifierKeys.Alt)
+        };
+        _selectedHotkey = HotkeyChoices[0];
+        ScopeHotkeyChoices = new ObservableCollection<HotkeyChoice>
+        {
+            new("Ctrl + Shift + F9", Key.F9, ModifierKeys.Control | ModifierKeys.Shift),
+            new("Ctrl + Shift + F10", Key.F10, ModifierKeys.Control | ModifierKeys.Shift),
+            new("Ctrl + Shift + F11", Key.F11, ModifierKeys.Control | ModifierKeys.Shift),
+            new("Ctrl + Alt + F9", Key.F9, ModifierKeys.Control | ModifierKeys.Alt)
+        };
+        _selectedScopeHotkey = ScopeHotkeyChoices[0];
+        _overlay.StateChanged += (_, _) => { OnPropertyChanged(nameof(OverlayEnabled)); OnPropertyChanged(nameof(ScopeHotkeyStatus)); HotkeyStatus = _overlay.HotkeyStatus; };
+
+        SelectNavigationCommand = new RelayCommand(SelectNavigation);
+        OpenLibraryPresetCommand = new RelayCommand(LoadLibraryPreset);
+        OpenAddInCommand = new RelayCommand(OpenAddIn);
+        ResetCursorCommand = new RelayCommand(_ => _overlay.ResetSafeState());
+        ToggleOverlayCommand = new RelayCommand(_ => _overlay.Toggle(), _ => SelectedNavigation.Section != "Scope");
+        LoadPresetCommand = new RelayCommand(_ => LoadSelectedPreset(), _ => SelectedPreset is not null);
+        SavePresetCommand = new RelayCommand(_ => SaveAsPreset());
+        DuplicatePresetCommand = new RelayCommand(_ => SaveAsPreset(SelectedPreset is null ? "Copy" : $"{SelectedPreset.Name} Copy"), _ => SelectedPreset is not null);
+        RenamePresetCommand = new RelayCommand(_ => RenameSelectedPreset(), _ => SelectedPreset is { IsBuiltIn: false });
+        DeletePresetCommand = new RelayCommand(_ => DeleteSelectedPreset(), _ => SelectedPreset is { IsBuiltIn: false });
+        ImportPresetCommand = new RelayCommand(_ => ImportPreset());
+        ExportPresetCommand = new RelayCommand(_ => ExportPreset());
+        ResetConfigCommand = new RelayCommand(_ => ResetConfig());
+        ImportImageCommand = new RelayCommand(_ => ImportImage());
+        ClearImageCommand = new RelayCommand(_ => ClearImage());
+        SelectHotkeyCommand = new RelayCommand(_ => ApplyHotkey());
+        SelectScopeHotkeyCommand = new RelayCommand(_ => ApplyScopeHotkey());
+    }
+
+    public ObservableCollection<NavigationItem> Navigation { get; }
+    public ObservableCollection<PresetEntry> Presets { get; }
+    public LibraryViewModel Library { get; }
+    public AddInsViewModel AddIns { get; }
+    public ObservableCollection<HotkeyChoice> HotkeyChoices { get; }
+    public ObservableCollection<HotkeyChoice> ScopeHotkeyChoices { get; }
+    public CrosshairStudioViewModel CrosshairStudio { get; }
+    public CursorStudioViewModel CursorStudio { get; }
+    public ScopeStudioViewModel ScopeStudio { get; }
+    public SettingsViewModel Settings { get; }
+    public object CurrentPage { get => _currentPage; private set => Set(ref _currentPage, value); }
+    public NavigationItem SelectedNavigation { get => _selectedNavigation; set { if (Set(ref _selectedNavigation, value)) UpdatePage(); } }
+    public PresetEntry? SelectedPreset
+    {
+        get => _selectedPreset;
+        set
+        {
+            if (Set(ref _selectedPreset, value))
+            {
+                LoadPresetCommand.NotifyCanExecuteChanged();
+                DuplicatePresetCommand.NotifyCanExecuteChanged();
+                RenamePresetCommand.NotifyCanExecuteChanged();
+                DeletePresetCommand.NotifyCanExecuteChanged();
+                if (value is not null) LoadSelectedPreset();
+            }
+        }
+    }
+    public HotkeyChoice SelectedHotkey { get => _selectedHotkey; set { if (Set(ref _selectedHotkey, value)) ApplyHotkey(); } }
+    public HotkeyChoice SelectedScopeHotkey { get => _selectedScopeHotkey; set { if (Set(ref _selectedScopeHotkey, value)) ApplyScopeHotkey(); } }
+    public string ScopeHotkeyStatus => _overlay.ScopeHotkeyStatus;
+    public string HotkeyStatus { get => _hotkeyStatus; private set => Set(ref _hotkeyStatus, value); }
+    public bool OverlayEnabled => _overlay.IsEnabled;
+    public string Version => "v1.0.0";
+    public string PageTitle => SelectedNavigation.Label;
+    public string PageDescription => SelectedNavigation.Section switch
+    {
+        "Crosshair" => "Dial in your aim with a live, precision crosshair workspace.",
+        "Cursor" => "Import, preview, and use still or animated cursor files inside flowX.",
+        "Scope" => "Inspect a magnified focus ring with the rest of the scene gently dimmed.",
+        "Library" => "Browse your crosshair packs and bring a preset straight into the studio.",
+        "AddIns" => "Open the tools that extend your flowX setup.",
+        "Settings" => "Choose the FlowX color scheme.",
+        _ => "Build a setup that feels right."
+    };
+
+    public RelayCommand SelectNavigationCommand { get; }
+    public RelayCommand OpenLibraryPresetCommand { get; }
+    public RelayCommand OpenAddInCommand { get; }
+    public RelayCommand ResetCursorCommand { get; }
+    public RelayCommand ToggleOverlayCommand { get; }
+    public RelayCommand LoadPresetCommand { get; }
+    public RelayCommand SavePresetCommand { get; }
+    public RelayCommand DuplicatePresetCommand { get; }
+    public RelayCommand RenamePresetCommand { get; }
+    public RelayCommand DeletePresetCommand { get; }
+    public RelayCommand ImportPresetCommand { get; }
+    public RelayCommand ExportPresetCommand { get; }
+    public RelayCommand ResetConfigCommand { get; }
+    public RelayCommand ImportImageCommand { get; }
+    public RelayCommand ClearImageCommand { get; }
+    public RelayCommand SelectHotkeyCommand { get; }
+    public RelayCommand SelectScopeHotkeyCommand { get; }
+    public void SetColorScheme(string name) => Settings.SelectedScheme = name;
+
+    public void Initialize(Window window)
+    {
+        _overlay.Initialize(window, CrosshairStudio.Config, CrosshairStudio, () => { if (SelectedNavigation.Section != "Scope") _overlay.Toggle(); }, _selectedHotkey.Key, _selectedHotkey.Modifiers);
+        HotkeyStatus = _overlay.HotkeyStatus;
+        CrosshairStudio.RefreshOverlayState();
+    }
+
+    private void SelectNavigation(object? value)
+    {
+        if (value is NavigationItem item) SelectedNavigation = item;
+    }
+    private void LoadLibraryPreset(object? value)
+    {
+        if (value is not PresetEntry entry) return;
+        var match = Presets.FirstOrDefault(p => string.Equals(p.FilePath, entry.FilePath, StringComparison.OrdinalIgnoreCase));
+        if (match is null) return;
+        var wasSelected = ReferenceEquals(SelectedPreset, match);
+        SelectedPreset = match;
+        if (wasSelected) LoadSelectedPreset();
+        SelectedNavigation = Navigation.First(item => item.Section == "Crosshair");
+    }
+    private void OpenAddIn(object? value)
+    {
+        var section = value?.ToString();
+        if (section is null) return;
+        var target = Navigation.FirstOrDefault(item => string.Equals(item.Section, section, StringComparison.OrdinalIgnoreCase));
+        if (target is not null) SelectedNavigation = target;
+    }
+    private void UpdatePage()
+    {
+        CrosshairStudio.ScopeMode = SelectedNavigation.Section == "Scope";
+        if (SelectedNavigation.Section == "Scope" && _overlay.IsEnabled) _overlay.Toggle();
+        ToggleOverlayCommand.NotifyCanExecuteChanged();
+        CurrentPage = SelectedNavigation.Section switch
+        {
+            "Crosshair" => CrosshairStudio,
+            "Scope" => ScopeStudio,
+            "Settings" => Settings,
+            "Cursor" => CursorStudio,
+            "Library" => Library,
+            "AddIns" => AddIns,
+            _ => new PlaceholderViewModel(SelectedNavigation.Section, PageDescription)
+        };
+        OnPropertyChanged(nameof(PageTitle));
+        OnPropertyChanged(nameof(PageDescription));
+    }
+    private void ApplyHotkey()
+    {
+        if (_selectedHotkey is null) return;
+        var success = _overlay.SetHotkey(_selectedHotkey.Key, _selectedHotkey.Modifiers);
+        HotkeyStatus = _overlay.HotkeyStatus;
+        if (!success && Application.Current?.MainWindow is { IsLoaded: true } owner)
+            MessageBox.Show(owner, HotkeyStatus, "Hotkey unavailable", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+    private void ApplyScopeHotkey()
+    {
+        if (_selectedScopeHotkey is null) return;
+        _overlay.SetScopeHotkey(_selectedScopeHotkey.Key, _selectedScopeHotkey.Modifiers);
+        OnPropertyChanged(nameof(ScopeHotkeyStatus));
+    }
+    private void LoadSelectedPreset()
+    {
+        if (SelectedPreset is null) return;
+        try
+        {
+            CrosshairStudio.Config.CopyFrom(_presetService.Read(SelectedPreset));
+            if (CrosshairStudio.ScopeMode) CrosshairStudio.Config.ScopeEnabled = true;
+        }
+        catch (Exception ex) { MessageBox.Show($"Could not load this preset.\n\n{ex.Message}", "Preset error", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+    private void SaveAsPreset(string? suggestedName = null)
+    {
+        var name = Microsoft.VisualBasic.Interaction.InputBox("Give this crosshair a name.", "Save preset", suggestedName ?? CrosshairStudio.Config.Name + " Custom");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            var entry = _presetService.SaveUserPreset(CrosshairStudio.Config, name);
+            RefreshPresets(entry);
+            SelectedPreset = entry;
+        }
+        catch (Exception ex) { MessageBox.Show($"Could not save the preset.\n\n{ex.Message}", "Preset error", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+    private void RenameSelectedPreset()
+    {
+        if (SelectedPreset is not { IsBuiltIn: false } selected) return;
+        var name = Microsoft.VisualBasic.Interaction.InputBox("Choose a new name for this preset.", "Rename preset", selected.Name);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            var path = _presetService.Rename(selected, name, CrosshairStudio.Config);
+            CrosshairStudio.Config.Name = name;
+            var entry = new PresetEntry { Name = name, Description = CrosshairStudio.Config.Description, FilePath = path, IsBuiltIn = false };
+            RefreshPresets(entry); SelectedPreset = entry;
+        }
+        catch (Exception ex) { MessageBox.Show($"Could not rename the preset.\n\n{ex.Message}", "Preset error", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+    private void DeleteSelectedPreset()
+    {
+        if (SelectedPreset is not { IsBuiltIn: false } selected) return;
+        if (MessageBox.Show($"Delete “{selected.Name}” from your presets?", "Delete preset", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try { _presetService.Delete(selected); RefreshPresets(Presets.FirstOrDefault(x => x.Name == "Default")); }
+        catch (Exception ex) { MessageBox.Show($"Could not delete the preset.\n\n{ex.Message}", "Preset error", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+    private void ImportPreset()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Import a crosshair preset", Filter = "JSON preset|*.json", CheckFileExists = true };
+        if (dialog.ShowDialog() != true) return;
+        try { var entry = _presetService.Import(dialog.FileName); RefreshPresets(entry); SelectedPreset = entry; }
+        catch (Exception ex) { MessageBox.Show($"That file could not be imported as a preset.\n\n{ex.Message}", "Import failed", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+    private void ExportPreset()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Export crosshair preset", Filter = "JSON preset|*.json", FileName = CrosshairStudio.Config.Name + ".json", DefaultExt = ".json" };
+        if (dialog.ShowDialog() != true) return;
+        try { _presetService.Export(CrosshairStudio.Config, dialog.FileName); }
+        catch (Exception ex) { MessageBox.Show($"The preset could not be exported.\n\n{ex.Message}", "Export failed", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+    private void ResetConfig()
+    {
+        var defaultPreset = Presets.FirstOrDefault(p => p.Name.Equals("Default", StringComparison.OrdinalIgnoreCase));
+        if (defaultPreset is not null) { CrosshairStudio.Config.CopyFrom(_presetService.Read(defaultPreset)); SelectedPreset = defaultPreset; }
+        else CrosshairStudio.Config.CopyFrom(new CrosshairConfig());
+    }
+    private void ImportImage()
+    {
+        var path = ImageImportService.PickImage();
+        if (path is null) return;
+        try { _ = ImageImportService.Load(path); CrosshairStudio.Config.ImagePath = path; CrosshairStudio.Config.ImageMode = true; CrosshairStudio.ImageStatus = Path.GetFileName(path); }
+        catch (Exception ex) { MessageBox.Show($"This image could not be opened.\n\n{ex.Message}", "Image import failed", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+    private void ClearImage() { CrosshairStudio.Config.ImagePath = null; CrosshairStudio.Config.ImageMode = false; CrosshairStudio.ImageStatus = "No image loaded"; }
+    private void RefreshPresets(PresetEntry? select)
+    {
+        Presets.Clear();
+        foreach (var entry in _presetService.LoadAll()) Presets.Add(entry);
+        SelectedPreset = select is null ? null : Presets.FirstOrDefault(p => string.Equals(p.FilePath, select.FilePath, StringComparison.OrdinalIgnoreCase));
+    }
+}
+
+
+
+
+
+

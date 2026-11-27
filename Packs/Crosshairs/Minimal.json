@@ -1,0 +1,17 @@
+﻿{
+  "name": "Minimal",
+  "description": "Thin, compact lines for a clean sight picture",
+  "version": 1,
+  "lineLength": 7,
+  "thickness": 1,
+  "centerGap": 5,
+  "outlineThickness": 0,
+  "color": "#FFF3F6FA",
+  "outlineColor": "#FF101820",
+  "opacity": 0.95,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": false,
+  "centerDotSize": 1.5,
+  "centerDotColor": "#FFF3F6FA"
+}

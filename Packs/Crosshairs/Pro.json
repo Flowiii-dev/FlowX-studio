@@ -1,0 +1,17 @@
+﻿{
+  "name": "Pro",
+  "description": "Clean competitive configuration with a small center dot",
+  "version": 1,
+  "lineLength": 9,
+  "thickness": 2,
+  "centerGap": 4,
+  "outlineThickness": 1,
+  "color": "#FF8FFFE0",
+  "outlineColor": "#FF101820",
+  "opacity": 1.0,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": true,
+  "centerDotSize": 1.5,
+  "centerDotColor": "#FFFFFFFF"
+}

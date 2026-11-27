@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Horizon",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  14,
+    "thickness":  2,
+    "centerGap":  6,
+    "outlineThickness":  1,
+    "color":  "#FFB78CFF",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  true,
+    "centerDotSize":  1,
+    "centerDotColor":  "#FFFF5C5C"
+}

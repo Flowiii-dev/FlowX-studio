@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Ghost",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  6,
+    "thickness":  1,
+    "centerGap":  3,
+    "outlineThickness":  0.5,
+    "color":  "#FF55C7F4",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  false,
+    "centerDotSize":  3,
+    "centerDotColor":  "#FF6CE0A2"
+}

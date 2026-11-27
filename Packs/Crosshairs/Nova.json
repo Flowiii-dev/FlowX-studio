@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Nova",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  10,
+    "thickness":  3,
+    "centerGap":  5,
+    "outlineThickness":  1.5,
+    "color":  "#FFFFD166",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  true,
+    "centerDotSize":  1,
+    "centerDotColor":  "#FFB78CFF"
+}

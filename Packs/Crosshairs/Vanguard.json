@@ -1,0 +1,17 @@
+﻿{
+    "name":  "Vanguard",
+    "description":  "Additional flowX crosshair profile",
+    "version":  1,
+    "lineLength":  16,
+    "thickness":  3,
+    "centerGap":  2,
+    "outlineThickness":  1.5,
+    "color":  "#FFFF5C5C",
+    "outlineColor":  "#FF101820",
+    "opacity":  1,
+    "offsetX":  0,
+    "offsetY":  0,
+    "centerDotEnabled":  false,
+    "centerDotSize":  2,
+    "centerDotColor":  "#FF55C7F4"
+}
