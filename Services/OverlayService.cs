@@ -1,5 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Input;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using flowX.Models;
 using flowX.Overlays;
 using flowX.ViewModels;
@@ -30,6 +32,7 @@ public sealed class OverlayService : IDisposable
         _window = new CrosshairOverlayWindow(config);
         _hotkey.Initialize(host, toggleOverlay, key, modifiers);
         _scopeWindow = new ScopeOverlayWindow(scopeSettings);
+        _scopeWindow.BecameVisible += RaiseCrosshairAboveScope;
         _scopeHotkey.Initialize(host, ToggleScope, Key.F9, ModifierKeys.Control | ModifierKeys.Shift);
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -61,6 +64,7 @@ public sealed class OverlayService : IDisposable
         if (_window is null) return;
         _window.Show();
         _isEnabled = true;
+        RaiseCrosshairAboveScope();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -78,6 +82,13 @@ public sealed class OverlayService : IDisposable
         if (Application.Current?.MainWindow is { } main) main.Cursor = Cursors.Arrow;
     }
 
+    private void RaiseCrosshairAboveScope()
+    {
+        if (_window?.IsVisible != true) return;
+        var handle = new WindowInteropHelper(_window).Handle;
+        SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+    }
+
     public void Dispose()
     {
         _hotkey.Dispose();
@@ -88,4 +99,9 @@ public sealed class OverlayService : IDisposable
         _scopeWindow = null;
         _isEnabled = false;
     }
+
+    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpNoActivate = 0x0010;
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 }

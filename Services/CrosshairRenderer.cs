@@ -13,6 +13,7 @@ public static class CrosshairRenderer
         var centerX = bounds.X + bounds.Width / 2 + config.OffsetX * scale;
         var centerY = bounds.Y + bounds.Height / 2 + config.OffsetY * scale;
         var opacity = config.Opacity;
+        dc.PushTransform(new RotateTransform(config.Rotation, centerX, centerY));
         if (config.ImageMode && image is not null)
         {
             var maxSide = 96 * config.ImageScale * scale;
@@ -22,6 +23,7 @@ public static class CrosshairRenderer
             var rect = new Rect(centerX - width / 2, centerY - height / 2, width, height);
             dc.PushOpacity(opacity);
             dc.DrawImage(image, rect);
+            dc.Pop();
             dc.Pop();
             return;
         }
@@ -44,13 +46,20 @@ public static class CrosshairRenderer
         var outline = Math.Max(0, config.OutlineThickness * scale);
         var foreground = BrushFrom(config.Color, opacity);
         var outlineBrush = BrushFrom(config.OutlineColor, opacity);
-        var rectangles = new[]
-        {
-            new Rect(centerX - stroke / 2, centerY - gap - length, stroke, length),
-            new Rect(centerX - stroke / 2, centerY + gap, stroke, length),
-            new Rect(centerX - gap - length, centerY - stroke / 2, length, stroke),
-            new Rect(centerX + gap, centerY - stroke / 2, length, stroke)
-        };
+        var rectangles = config.TStyle
+            ? new[]
+            {
+                new Rect(centerX - stroke / 2, centerY + gap, stroke, length),
+                new Rect(centerX - gap - length, centerY - stroke / 2, length, stroke),
+                new Rect(centerX + gap, centerY - stroke / 2, length, stroke)
+            }
+            : new[]
+            {
+                new Rect(centerX - stroke / 2, centerY - gap - length, stroke, length),
+                new Rect(centerX - stroke / 2, centerY + gap, stroke, length),
+                new Rect(centerX - gap - length, centerY - stroke / 2, length, stroke),
+                new Rect(centerX + gap, centerY - stroke / 2, length, stroke)
+            };
         foreach (var rect in rectangles)
         {
             if (rect.Width <= 0 || rect.Height <= 0) continue;
@@ -67,6 +76,7 @@ public static class CrosshairRenderer
             if (outline > 0) dc.DrawEllipse(outlineBrush, null, new Point(centerX, centerY), size / 2 + outline, size / 2 + outline);
             dc.DrawEllipse(BrushFrom(config.CenterDotColor, opacity), null, new Point(centerX, centerY), size / 2, size / 2);
         }
+        dc.Pop();
     }
 
     public static Brush BrushFrom(string value, double opacity)

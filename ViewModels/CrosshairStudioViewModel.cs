@@ -43,7 +43,7 @@ public sealed class CrosshairStudioViewModel : ViewModelBase
     public string InspectorSubtitle => ScopeMode ? "Spyglass preview" : "Fine tune your setup";
     public string InspectorHelperText => ScopeMode
         ? "The focus ring magnifies the scene under your pointer while the surrounding area dims. This preview stays inside flowX."
-        : "Values update the canvas and live overlay instantly.";
+        : "Edit a live crosshair or export it as a native CS2 config. FlowX's separate screen overlay is not guaranteed to be allowed on VAC-secured servers.";
     public string PreviewHeading => ScopeMode ? "SPYGLASS PREVIEW" : "LIVE PREVIEW";
     public string PreviewSubtitle => ScopeMode ? "Move the pointer to reposition the magnified focus ring" : "See every adjustment in real time";
     public string PreviewFooterText => ScopeMode ? "MOVE POINTER TO INSPECT · LOCAL PREVIEW" : "FLOWX AIM TEST";

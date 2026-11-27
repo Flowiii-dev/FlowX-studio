@@ -1,0 +1,19 @@
+{
+  "name": "CS2 Rotated 45",
+  "description": "FlowX-only rotated reticle; rotation is not represented by CS2 native crosshair commands",
+  "version": 1,
+  "lineLength": 8,
+  "thickness": 1.5,
+  "centerGap": 2,
+  "rotation": 45,
+  "tStyle": false,
+  "outlineThickness": 1,
+  "color": "#FF00FF00",
+  "outlineColor": "#FF101820",
+  "opacity": 1,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": false,
+  "centerDotSize": 2,
+  "centerDotColor": "#FFFFFFFF"
+}

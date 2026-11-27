@@ -150,6 +150,9 @@
                             <Slider Minimum="1" Maximum="10" Value="{Binding Config.Thickness}" ToolTip="Width of each crosshair arm"/>
                             <Grid Margin="0,7,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/></Grid.ColumnDefinitions><TextBlock Text="Center gap" Style="{StaticResource InspectorLabel}"/><TextBlock Grid.Column="1" Text="{Binding Config.CenterGap, StringFormat=0}" Style="{StaticResource ValueText}"/></Grid>
                             <Slider Minimum="0" Maximum="24" Value="{Binding Config.CenterGap}" ToolTip="Space between the four arms"/>
+                            <CheckBox Content="CS2 T-style (remove top arm)" IsChecked="{Binding Config.TStyle}" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,0" ToolTip="Matches Counter-Strike 2's T crosshair option"/>
+                            <Grid Margin="0,7,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions><TextBlock Text="Rotation" Style="{StaticResource InspectorLabel}"/><TextBlock Grid.Column="1" Text="{Binding Config.Rotation, StringFormat={}{0:0}°}" Style="{StaticResource ValueText}"/></Grid>
+                            <Slider Minimum="0" Maximum="360" Value="{Binding Config.Rotation}" ToolTip="Rotate the complete reticle around its center"/>
                             <Grid Margin="0,7,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/></Grid.ColumnDefinitions><TextBlock Text="X offset" Style="{StaticResource InspectorLabel}"/><TextBlock Grid.Column="1" Text="{Binding Config.OffsetX, StringFormat=0}" Style="{StaticResource ValueText}"/></Grid>
                             <Slider Minimum="-200" Maximum="200" Value="{Binding Config.OffsetX}" ToolTip="Move the crosshair left or right"/>
                             <Grid Margin="0,7,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/></Grid.ColumnDefinitions><TextBlock Text="Y offset" Style="{StaticResource InspectorLabel}"/><TextBlock Grid.Column="1" Text="{Binding Config.OffsetY, StringFormat=0}" Style="{StaticResource ValueText}"/></Grid>
@@ -214,7 +217,10 @@
                             <Slider Minimum="0.25" Maximum="3" Value="{Binding Config.ImageScale}" ToolTip="Scale the imported crosshair while preserving its proportions"/>
                         </StackPanel>
                     </Expander>
-                    <Button Content="Reset to default preset" Style="{StaticResource QuietButton}" Margin="0,7,0,0" Command="{Binding DataContext.ResetConfigCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    <Grid Margin="0,7,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Button Content="Reset to original defaults" Style="{StaticResource QuietButton}" ToolTip="Restore the original FlowX crosshair preset" Command="{Binding DataContext.ResetConfigCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <Button Grid.Column="2" Content="Export CS2 config" Style="{StaticResource ActionButton}" ToolTip="Save the supported settings as a native CS2 .cfg file" Command="{Binding DataContext.ExportCs2ConfigCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    </Grid>
                 </StackPanel>
             </ScrollViewer>
         </Border>

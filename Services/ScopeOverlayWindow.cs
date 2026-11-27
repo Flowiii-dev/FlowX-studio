@@ -22,10 +22,12 @@ internal sealed class ScopeOverlayWindow : Window
     private bool _pinned;
     private bool _hiding;
     public bool RightButtonEnabled { get; set; } = true;
+    public event Action? BecameVisible;
     private readonly Image _lensImage = new() { Stretch = Stretch.Fill };
     private readonly Ellipse _lensBorder = new() { Visibility = Visibility.Collapsed, IsHitTestVisible = false };
     private readonly System.Windows.Shapes.Path _dimMask = new() { IsHitTestVisible = false };
     private const int WsExTransparent = 0x00000020, WsExToolWindow = 0x00000080, WsExLayered = 0x00080000, WsExNoActivate = 0x08000000;
+    private const uint WdaExcludeFromCapture = 0x00000011;
 
     public ScopeOverlayWindow(CrosshairStudioViewModel settings)
     {
@@ -102,6 +104,7 @@ internal sealed class ScopeOverlayWindow : Window
         {
             if (IsVisible || _hiding) return;
             Show();
+            BecameVisible?.Invoke();
             _lensImage.Opacity = 0;
             _lensScale.ScaleX = _lensScale.ScaleY = 0.01;
             _dimMask.Opacity = 0;
@@ -133,6 +136,7 @@ internal sealed class ScopeOverlayWindow : Window
         var handle = new WindowInteropHelper(this).Handle;
         var style = GetWindowLongPtr(handle, -20).ToInt64();
         SetWindowLongPtr(handle, -20, new IntPtr(style | WsExLayered | WsExTransparent | WsExToolWindow | WsExNoActivate));
+        SetWindowDisplayAffinity(handle, WdaExcludeFromCapture);
     }
 
     private static BitmapSource? Capture(int x, int y, int size)
@@ -159,6 +163,7 @@ internal sealed class ScopeOverlayWindow : Window
     }
 
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
+    [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);

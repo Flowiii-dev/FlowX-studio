@@ -1,0 +1,19 @@
+{
+  "name": "CS2 T-Style",
+  "description": "Classic CS2 T crosshair with the top arm removed",
+  "version": 1,
+  "lineLength": 7,
+  "thickness": 1,
+  "centerGap": 3,
+  "rotation": 0,
+  "tStyle": true,
+  "outlineThickness": 0,
+  "color": "#FF00FF00",
+  "outlineColor": "#FF101820",
+  "opacity": 1,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": false,
+  "centerDotSize": 2,
+  "centerDotColor": "#FFFFFFFF"
+}

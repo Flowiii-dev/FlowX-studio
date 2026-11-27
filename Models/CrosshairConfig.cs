@@ -11,6 +11,8 @@ public sealed class CrosshairConfig : INotifyPropertyChanged
     private double _lineLength = 10;
     private double _thickness = 2;
     private double _centerGap = 4;
+    private double _rotation;
+    private bool _tStyle;
     private double _outlineThickness = 1;
     private string _color = "#FFFFFFFF";
     private string _outlineColor = "#FF101820";
@@ -35,6 +37,8 @@ public sealed class CrosshairConfig : INotifyPropertyChanged
     public double LineLength { get => _lineLength; set => Set(ref _lineLength, Clamp(value, 0, 80)); }
     public double Thickness { get => _thickness; set => Set(ref _thickness, Clamp(value, 1, 16)); }
     public double CenterGap { get => _centerGap; set => Set(ref _centerGap, Clamp(value, 0, 40)); }
+    public double Rotation { get => _rotation; set => Set(ref _rotation, Clamp(value, 0, 360)); }
+    public bool TStyle { get => _tStyle; set => Set(ref _tStyle, value); }
     public double OutlineThickness { get => _outlineThickness; set => Set(ref _outlineThickness, Clamp(value, 0, 8)); }
     public string Color { get => _color; set => Set(ref _color, NormalizeColor(value, "#FFFFFFFF")); }
     public string OutlineColor { get => _outlineColor; set => Set(ref _outlineColor, NormalizeColor(value, "#FF101820")); }
@@ -54,7 +58,7 @@ public sealed class CrosshairConfig : INotifyPropertyChanged
     public CrosshairConfig Clone() => new()
     {
         Name = Name, Description = Description, Version = Version,
-        LineLength = LineLength, Thickness = Thickness, CenterGap = CenterGap,
+        LineLength = LineLength, Thickness = Thickness, CenterGap = CenterGap, Rotation = Rotation, TStyle = TStyle,
         OutlineThickness = OutlineThickness, Color = Color, OutlineColor = OutlineColor,
         Opacity = Opacity, OffsetX = OffsetX, OffsetY = OffsetY,
         CenterDotEnabled = CenterDotEnabled, CenterDotSize = CenterDotSize,
@@ -65,7 +69,7 @@ public sealed class CrosshairConfig : INotifyPropertyChanged
     public void CopyFrom(CrosshairConfig source)
     {
         Name = source.Name; Description = source.Description; Version = source.Version;
-        LineLength = source.LineLength; Thickness = source.Thickness; CenterGap = source.CenterGap;
+        LineLength = source.LineLength; Thickness = source.Thickness; CenterGap = source.CenterGap; Rotation = source.Rotation; TStyle = source.TStyle;
         OutlineThickness = source.OutlineThickness; Color = source.Color; OutlineColor = source.OutlineColor;
         Opacity = source.Opacity; OffsetX = source.OffsetX; OffsetY = source.OffsetY;
         CenterDotEnabled = source.CenterDotEnabled; CenterDotSize = source.CenterDotSize;

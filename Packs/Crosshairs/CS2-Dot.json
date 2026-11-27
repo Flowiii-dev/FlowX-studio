@@ -1,0 +1,19 @@
+{
+  "name": "CS2 Dot",
+  "description": "Compact center dot profile",
+  "version": 1,
+  "lineLength": 0,
+  "thickness": 1,
+  "centerGap": 0,
+  "rotation": 0,
+  "tStyle": false,
+  "outlineThickness": 1,
+  "color": "#FFFFFFFF",
+  "outlineColor": "#FF101820",
+  "opacity": 1,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": true,
+  "centerDotSize": 3,
+  "centerDotColor": "#FFFFFFFF"
+}

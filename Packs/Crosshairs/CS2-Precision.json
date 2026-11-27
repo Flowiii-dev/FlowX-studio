@@ -1,0 +1,19 @@
+{
+  "name": "CS2 Precision",
+  "description": "Thin cyan static crosshair with a small gap",
+  "version": 1,
+  "lineLength": 5,
+  "thickness": 1,
+  "centerGap": 2,
+  "rotation": 0,
+  "tStyle": false,
+  "outlineThickness": 1,
+  "color": "#FF00FFFF",
+  "outlineColor": "#FF101820",
+  "opacity": 1,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": false,
+  "centerDotSize": 2,
+  "centerDotColor": "#FFFFFFFF"
+}

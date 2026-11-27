@@ -1,0 +1,19 @@
+{
+  "name": "CS2 High Visibility",
+  "description": "Bold yellow outlined reticle",
+  "version": 1,
+  "lineLength": 9,
+  "thickness": 2,
+  "centerGap": 3,
+  "rotation": 0,
+  "tStyle": false,
+  "outlineThickness": 2,
+  "color": "#FFFFD400",
+  "outlineColor": "#FF101820",
+  "opacity": 1,
+  "offsetX": 0,
+  "offsetY": 0,
+  "centerDotEnabled": false,
+  "centerDotSize": 2,
+  "centerDotColor": "#FFFFFFFF"
+}

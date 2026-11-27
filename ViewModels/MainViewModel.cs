@@ -2,6 +2,8 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Globalization;
 using flowX.Models;
 using flowX.Services;
 
@@ -74,6 +76,7 @@ public sealed class MainViewModel : ViewModelBase
         DeletePresetCommand = new RelayCommand(_ => DeleteSelectedPreset(), _ => SelectedPreset is { IsBuiltIn: false });
         ImportPresetCommand = new RelayCommand(_ => ImportPreset());
         ExportPresetCommand = new RelayCommand(_ => ExportPreset());
+        ExportCs2ConfigCommand = new RelayCommand(_ => ExportCs2Config());
         ResetConfigCommand = new RelayCommand(_ => ResetConfig());
         ImportImageCommand = new RelayCommand(_ => ImportImage());
         ClearImageCommand = new RelayCommand(_ => ClearImage());
@@ -138,6 +141,7 @@ public sealed class MainViewModel : ViewModelBase
     public RelayCommand DeletePresetCommand { get; }
     public RelayCommand ImportPresetCommand { get; }
     public RelayCommand ExportPresetCommand { get; }
+    public RelayCommand ExportCs2ConfigCommand { get; }
     public RelayCommand ResetConfigCommand { get; }
     public RelayCommand ImportImageCommand { get; }
     public RelayCommand ClearImageCommand { get; }
@@ -267,6 +271,48 @@ public sealed class MainViewModel : ViewModelBase
         var defaultPreset = Presets.FirstOrDefault(p => p.Name.Equals("Default", StringComparison.OrdinalIgnoreCase));
         if (defaultPreset is not null) { CrosshairStudio.Config.CopyFrom(_presetService.Read(defaultPreset)); SelectedPreset = defaultPreset; }
         else CrosshairStudio.Config.CopyFrom(new CrosshairConfig());
+    }
+
+    private void ExportCs2Config()
+    {
+        var config = CrosshairStudio.Config;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export native CS2 crosshair config",
+            Filter = "Counter-Strike 2 config|*.cfg|All files|*.*",
+            FileName = "flowx-crosshair.cfg",
+            DefaultExt = ".cfg"
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var color = (Color)ColorConverter.ConvertFromString(config.Color);
+            static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+            var commands = new[]
+            {
+                "// FlowX Studio · native Counter-Strike 2 crosshair",
+                "cl_crosshairstyle 4",
+                $"cl_crosshairsize {Number(config.LineLength)}",
+                $"cl_crosshairthickness {Number(config.Thickness)}",
+                $"cl_crosshairgap {Number(config.CenterGap)}",
+                $"cl_crosshair_t {(config.TStyle ? 1 : 0)}",
+                $"cl_crosshairdot {(config.CenterDotEnabled ? 1 : 0)}",
+                $"cl_crosshair_drawoutline {(config.OutlineThickness > 0 ? 1 : 0)}",
+                $"cl_crosshair_outlinethickness {Number(config.OutlineThickness)}",
+                "cl_crosshairusealpha 1",
+                $"cl_crosshairalpha {(int)Math.Round(config.Opacity * 255)}",
+                "cl_crosshaircolor 5",
+                $"cl_crosshaircolor_r {color.R}",
+                $"cl_crosshaircolor_g {color.G}",
+                $"cl_crosshaircolor_b {color.B}"
+            };
+            File.WriteAllLines(dialog.FileName, commands);
+            var note = config.Rotation != 0 || config.ImageMode || config.ScopeEnabled
+                ? "\n\nCS2's native crosshair does not include the FlowX rotation, custom image, or scope ring; those parts remain FlowX-only."
+                : string.Empty;
+            MessageBox.Show($"Saved the native CS2 crosshair config. In CS2, open the developer console and run: exec {Path.GetFileNameWithoutExtension(dialog.FileName)}\n\nThe overlay stays a separate FlowX window and is not written into the game.{note}", "CS2 crosshair exported", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) { MessageBox.Show($"Could not export the CS2 config: {ex.Message}", "Export failed", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
     private void ImportImage()
     {
