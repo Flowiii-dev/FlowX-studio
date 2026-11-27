@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Windows.Media.Imaging;
 using System.Windows.Controls;
 using System.Linq;
+using System.Collections.Generic;
 using Microsoft.Win32;
 using flowX.Controls;
 
@@ -23,6 +24,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private string _customBackgroundStartColor;
     private string _customBackgroundEndColor;
     private static BitmapSource? _whiteLogoBase;
+    private static readonly Dictionary<string, BitmapSource> TaskbarIcons = new(StringComparer.OrdinalIgnoreCase);
     public SettingsViewModel() { _selectedScheme = IsKnownScheme(_settings.Scheme) ? _settings.Scheme : "Ember"; _settings.Scheme = _selectedScheme; _trayEnabled = _settings.TrayEnabled; _soundEffectsEnabled = _settings.SoundEffectsEnabled; _startWithWindows = _settings.StartWithWindows || IsStartupConfigured(); _customAccentColor = _settings.CustomAccentColor; _customBackgroundStartColor = _settings.CustomBackgroundStartColor; _customBackgroundEndColor = _settings.CustomBackgroundEndColor; Apply(_selectedScheme); UpdateLogo(_selectedScheme); }
     public string[] Schemes { get; } = ["Ember", "Ocean", "Violet", "Emerald", "White", "Custom"];
     public string SelectedScheme
@@ -141,6 +143,24 @@ public sealed class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(LogoSource));
     }
     public BitmapSource LogoSource => (BitmapSource)Application.Current.Resources["FlowXLogo"];
+    public BitmapSource TaskbarIconSource
+    {
+        get
+        {
+            if (SelectedScheme == "Custom") return LogoSource;
+            if (TaskbarIcons.TryGetValue(SelectedScheme, out var cached)) return cached;
+            var path = Path.Combine(AppContext.BaseDirectory, "Resources", "Logos", $"Icon-{SelectedScheme}.ico");
+            try
+            {
+                var decoder = BitmapDecoder.Create(new Uri(path), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                var icon = decoder.Frames.OrderByDescending(frame => frame.PixelWidth * frame.PixelHeight).First();
+                icon.Freeze();
+                TaskbarIcons[SelectedScheme] = icon;
+                return icon;
+            }
+            catch { return LogoSource; }
+        }
+    }
     private static string SettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "settings.json");
     private static UserSettings LoadSettings()
     {

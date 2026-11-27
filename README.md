@@ -5,7 +5,7 @@
 
 
 
-FlowX Studio is a Windows desktop tool for cursor styling, crosshair editing, and a circular desktop magnifier. Current release: **1.2.1**.
+FlowX Studio is a Windows desktop tool for cursor styling, crosshair editing, and a circular desktop magnifier. Current release: **1.2.2**.
 
 ## Features
 
@@ -14,7 +14,7 @@ FlowX Studio is a Windows desktop tool for cursor styling, crosshair editing, an
 - Scope Studio desktop magnifier centered on the selected display: Default monitor, Monitor 1, Monitor 2, and additional connected displays. The selection is remembered. Hold the right mouse button for temporary focus or use the configurable shortcut to pin it.
 - Cursor Studio library grouped into packs, with a grid preview, built-in cursors, `.cur` / `.ani` and ZIP import, favorites, and a built-in tutorial. Imported cursor files can be assigned to Windows cursor roles system-wide, with an option to restore the previous cursor scheme.
 - Gallery Hub linking to online cursor libraries.
-- Color themes, custom accent colors, light/dark/OLED/custom-gradient backgrounds, and theme-aware contrast.
+- Color themes, custom accent colors, light/dark/OLED/custom-gradient backgrounds, theme-aware contrast, and matching taskbar/tray icons.
 - Optional system tray controls and launch on sign-in.
 - In-app browser for cursor galleries.
 
@@ -35,7 +35,7 @@ dotnet run --project .\flowX.csproj
 To create a self-contained Windows x64 publish folder:
 
 ```powershell
-dotnet publish .\flowX.csproj -c Release -r win-x64 --self-contained true -p:Version=1.2.1 -o .\publish
+dotnet publish .\flowX.csproj -c Release -r win-x64 --self-contained true -p:Version=1.2.2 -o .\publish
 ```
 
 Custom presets and application settings are stored in `%AppData%\flowX`.

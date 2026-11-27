@@ -23,8 +23,8 @@ public partial class App : Application
         };
         MainWindow = window;
         var vm = (MainViewModel)window.DataContext;
-        window.Icon = vm.Settings.LogoSource;
-        SettingsViewModel.ThemeChanged += theme => window.Dispatcher.Invoke(() => { window.Icon = vm.Settings.LogoSource; _trayService?.SetTheme(theme, vm.Settings.CustomAccentColor); });
+        window.Icon = vm.Settings.TaskbarIconSource;
+        SettingsViewModel.ThemeChanged += theme => window.Dispatcher.Invoke(() => { window.Icon = vm.Settings.TaskbarIconSource; _trayService?.SetTheme(theme, vm.Settings.CustomAccentColor); });
         SettingsViewModel.TrayEnabledChanged += enabled => window.Dispatcher.Invoke(() => { if (_trayService is not null) _trayService.Visible = enabled; });
         _trayService = new TrayService(
             () => window.Dispatcher.Invoke(() => { window.Show(); window.WindowState = WindowState.Normal; window.Activate(); }),
