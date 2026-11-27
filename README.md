@@ -2,6 +2,8 @@
 
 WIP
 A Vibecoded app that replaces Crosshair X and more
+
+
 A Windows desktop toolkit for customizing crosshairs, cursors, and a centered screen magnifier.
 
 ## Download
