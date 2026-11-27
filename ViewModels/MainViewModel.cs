@@ -118,7 +118,7 @@ public sealed class MainViewModel : ViewModelBase
     public string PageDescription => SelectedNavigation.Section switch
     {
         "Crosshair" => "Dial in your aim with a live, precision crosshair workspace.",
-        "Cursor" => "Import, preview, and use still or animated cursor files inside flowX.",
+        "Cursor" => "Browse, preview, and assign still or animated cursors across Windows.",
         "Scope" => "Inspect a magnified focus ring with the rest of the scene gently dimmed.",
         "Library" => "Browse your crosshair packs and bring a preset straight into the studio.",
         "AddIns" => "Open the tools that extend your flowX setup.",

@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using flowX.Models;
 
@@ -33,6 +34,14 @@ public sealed class CursorStudioViewModel : ViewModelBase
     private static string CursorFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "Cursors");
     private static string FavoritesPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "cursor-favorites.json");
     private static string RoleMappingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "cursor-role-mappings.json");
+    private static string SystemCursorBackupPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "windows-cursor-backup.json");
+    private const uint SpiSetCursors = 0x0057;
+    private const uint SpifUpdateIniFile = 0x0001;
+    private const uint SpifSendChange = 0x0002;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfo(uint uiAction, uint uiParam, IntPtr pvParam, uint fWinIni);
 
     private static readonly CursorRole[] AvailableRoles =
     [
@@ -75,6 +84,7 @@ public sealed class CursorStudioViewModel : ViewModelBase
         OpenCursorFolderCommand = new RelayCommand(_ => OpenCursorFolder());
         RemoveCommand = new RelayCommand(_ => Remove(), _ => SelectedCursor is { IsBuiltIn: false });
         ResetCommand = new RelayCommand(_ => Reset());
+        RestoreSystemCursorsCommand = new RelayCommand(_ => RestoreSystemCursors(), _ => File.Exists(SystemCursorBackupPath));
 
         var downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
         Directory.CreateDirectory(downloads);
@@ -130,6 +140,7 @@ public sealed class CursorStudioViewModel : ViewModelBase
     public RelayCommand OpenCursorFolderCommand { get; }
     public RelayCommand RemoveCommand { get; }
     public RelayCommand ResetCommand { get; }
+    public RelayCommand RestoreSystemCursorsCommand { get; }
 
     private void Import()
     {
@@ -242,13 +253,61 @@ public sealed class CursorStudioViewModel : ViewModelBase
         if (SelectedCursor is not { IsBuiltIn: false } cursor || SelectedRole is null) return;
         try
         {
+            SaveOriginalSystemCursorScheme();
+            using (var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Cursors", writable: true))
+                key!.SetValue(SelectedRole.RegistryName, cursor.Path, RegistryValueKind.String);
+            if (!SystemParametersInfo(SpiSetCursors, 0, IntPtr.Zero, SpifUpdateIniFile | SpifSendChange))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+
             using var stream = File.OpenRead(cursor.Path);
             _roleCursorPaths[SelectedRole.RegistryName] = cursor.Path;
             _roleCursors[SelectedRole.RegistryName] = new Cursor(stream);
             SaveRoleMappings();
-            Status = $"{cursor.Name} is set as {SelectedRole.Label} inside FlowX. Windows pointer settings are unchanged.";
+            Status = $"{cursor.Name} is now the Windows {SelectedRole.Label} cursor system-wide.";
         }
         catch (Exception ex) { Status = $"Could not set this cursor as {SelectedRole.Label}: {ex.Message}"; }
+    }
+
+    private static void SaveOriginalSystemCursorScheme()
+    {
+        if (File.Exists(SystemCursorBackupPath)) return;
+        var original = new Dictionary<string, string?>();
+        using (var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Cursors"))
+        {
+            foreach (var role in AvailableRoles)
+                original[role.RegistryName] = key?.GetValue(role.RegistryName)?.ToString();
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(SystemCursorBackupPath)!);
+        File.WriteAllText(SystemCursorBackupPath, JsonSerializer.Serialize(original));
+    }
+
+    private void RestoreSystemCursors()
+    {
+        if (!File.Exists(SystemCursorBackupPath)) return;
+        if (MessageBox.Show("Restore the Windows cursor roles to the scheme saved before FlowX first changed them?", "Restore Windows cursors", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            var original = JsonSerializer.Deserialize<Dictionary<string, string?>>(File.ReadAllText(SystemCursorBackupPath)) ?? [];
+            using (var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Cursors", writable: true))
+            {
+                foreach (var role in AvailableRoles)
+                {
+                    if (!original.TryGetValue(role.RegistryName, out var value) || value is null)
+                        key!.DeleteValue(role.RegistryName, throwOnMissingValue: false);
+                    else
+                        key!.SetValue(role.RegistryName, value, RegistryValueKind.String);
+                }
+            }
+            if (!SystemParametersInfo(SpiSetCursors, 0, IntPtr.Zero, SpifUpdateIniFile | SpifSendChange))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            _roleCursorPaths.Clear();
+            _roleCursors.Clear();
+            SaveRoleMappings();
+            OnPropertyChanged(nameof(RestoreSystemCursorsCommand));
+            RestoreSystemCursorsCommand.NotifyCanExecuteChanged();
+            Status = "The saved Windows cursor scheme has been restored.";
+        }
+        catch (Exception ex) { Status = $"Could not restore Windows cursors: {ex.Message}"; }
     }
 
     private void ToggleFavorite()
@@ -266,6 +325,11 @@ public sealed class CursorStudioViewModel : ViewModelBase
     private void Remove()
     {
         if (SelectedCursor is not { IsBuiltIn: false } cursor) return;
+        if (_roleCursorPaths.Values.Any(path => string.Equals(path, cursor.Path, StringComparison.OrdinalIgnoreCase)))
+        {
+            Status = "This file is assigned as a Windows cursor. Restore the saved Windows cursor scheme before removing it.";
+            return;
+        }
         if (MessageBox.Show($"Remove {cursor.Name} from the FlowX cursor library and delete its file?", "Remove cursor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {
@@ -380,7 +444,7 @@ public sealed class CursorStudioViewModel : ViewModelBase
     private void ShowTutorial()
     {
         MessageBox.Show(
-            "1. Pick a pack on the left.\n2. Hover a tile to preview; click it to select the cursor.\n3. Use in FlowX applies the selected cursor throughout the app.\n4. Choose an app role and select Set as to apply the cursor only to matching controls in FlowX (for example, Text Select on text fields). Windows pointer settings are never changed.\n5. Add or remove Favorites to keep frequently used cursors together.\n6. Import .cur/.ani files or a ZIP pack; each ZIP becomes its own pack.",
+            "1. Pick a pack on the left.\n2. Hover a tile to preview; click it to select the cursor.\n3. Use in FlowX applies the selected cursor throughout the app.\n4. Choose a Windows cursor role and select Set as to apply it system-wide. This change affects Windows and other apps.\n5. Restore Windows cursor scheme returns to the scheme saved before FlowX first changed a cursor.\n6. Add or remove Favorites to keep frequently used cursors together.\n7. Import .cur/.ani files or a ZIP pack; each ZIP becomes its own pack.",
             "Cursor Studio tutorial", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
