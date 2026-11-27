@@ -2,6 +2,8 @@
 
 
 **A lot of tokens went into this btw**
+
+
 FlowX Studio is a Vibecoded Windows desktop tool for cursor styling, crosshair editing, and a circular desktop magnifier. Current release: **1.1.3**.
 
 ## Features
