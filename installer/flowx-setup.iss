@@ -1,5 +1,5 @@
 #define AppName "FlowX"
-#define AppVersion "1.1.4"
+#define AppVersion "1.1.5"
 [Setup]
 AppId={{6ECA7A4B-FA3C-4D47-B702-6F6ADAE8D426}
 AppName={#AppName}

@@ -5,7 +5,7 @@
 **A lot of tokens went into this btw**
 
 
-FlowX Studio is a Windows desktop tool for cursor styling, crosshair editing, and a circular desktop magnifier. Current release: **1.1.4**.
+FlowX Studio is a Windows desktop tool for cursor styling, crosshair editing, and a circular desktop magnifier. Current release: **1.1.5**.
 
 ## Features
 
