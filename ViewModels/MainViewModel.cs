@@ -113,7 +113,7 @@ public sealed class MainViewModel : ViewModelBase
     public string ScopeHotkeyStatus => _overlay.ScopeHotkeyStatus;
     public string HotkeyStatus { get => _hotkeyStatus; private set => Set(ref _hotkeyStatus, value); }
     public bool OverlayEnabled => _overlay.IsEnabled;
-    public string Version => "v1.0.0";
+    public string Version => "v" + (typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.1.2");
     public string PageTitle => SelectedNavigation.Label;
     public string PageDescription => SelectedNavigation.Section switch
     {
