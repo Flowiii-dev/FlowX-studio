@@ -15,24 +15,8 @@ public partial class CursorStudioView : UserControl
         if (sender is Button { Tag: string url })
         {
             var browser = new Window { Title = new Uri(url).Host + " · FlowX", Width = 1050, Height = 760, Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner };
-            var host = new DockPanel();
-            var notice = new Border
-            {
-                Background = System.Windows.Media.Brushes.DarkGoldenrod,
-                Padding = new Thickness(12, 8, 12, 8),
-                Child = new TextBlock
-                {
-                    Text = "Security note: FlowX blocks website permission requests. If a page says to press Allow to verify, do not do it; the site may be showing an anti-bot check.",
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = System.Windows.Media.Brushes.White,
-                    FontSize = 12
-                }
-            };
-            DockPanel.SetDock(notice, Dock.Top);
-            host.Children.Add(notice);
             var view = new WebView2();
-            host.Children.Add(view);
-            browser.Content = host;
+            browser.Content = view;
             browser.Loaded += async (_, _) =>
             {
                 try
@@ -50,7 +34,9 @@ public partial class CursorStudioView : UserControl
                     core.NavigationStarting += (_, args) =>
                     {
                         if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var target) ||
-                            (target.Scheme != Uri.UriSchemeHttps && target.Scheme != Uri.UriSchemeHttp))
+                            (target.Scheme != Uri.UriSchemeHttps && target.Scheme != Uri.UriSchemeHttp) ||
+                            target.Host.Equals("cursorpacks.com", StringComparison.OrdinalIgnoreCase) ||
+                            target.Host.EndsWith(".cursorpacks.com", StringComparison.OrdinalIgnoreCase))
                             args.Cancel = true;
                     };
                     core.DownloadStarting += (_, args) =>
