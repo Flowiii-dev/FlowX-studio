@@ -11,6 +11,18 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SourceInitialized += (_, _) => (DataContext as MainViewModel)?.Initialize(this);
+        PreviewMouseMove += (_, e) =>
+        {
+            if (DataContext is not MainViewModel vm) return;
+            if (CursorStudioViewModel.IsCursorPreviewElement(e.OriginalSource as DependencyObject))
+            {
+                Mouse.OverrideCursor = null;
+                return;
+            }
+            Mouse.OverrideCursor = vm.CursorStudio.GetRoleCursor(e.OriginalSource as DependencyObject)
+                ?? (vm.CursorStudio.IsUsingSelectedCursor ? vm.CursorStudio.SelectedCursor?.Cursor : null);
+        };
+        MouseLeave += (_, _) => Mouse.OverrideCursor = null;
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
         Closing += (_, e) => { if (!App.IsExiting && (DataContext as MainViewModel)?.Settings.TrayEnabled == true) { e.Cancel = true; Hide(); } else App.IsExiting = true; };
     }

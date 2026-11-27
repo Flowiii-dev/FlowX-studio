@@ -1,43 +1,81 @@
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Windows.Input;
-using Microsoft.Win32;
-using System.Windows;
-using System.IO.Compression;
 using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
 using flowX.Models;
 
 namespace flowX.ViewModels;
 
+public sealed record CursorRole(string Label, string RegistryName);
+
 public sealed class CursorStudioViewModel : ViewModelBase
 {
-    private CursorItem? _selectedCursor;
-    private string _status = "Cursor packs are saved in your FlowX cursor folder. Import individual files or a ZIP pack.";
+    private readonly ObservableCollection<CursorItem> _allCursors = [];
     private readonly FileSystemWatcher _downloadsWatcher;
     private readonly HashSet<string> _seenDownloads = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _favoritePaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _roleCursorPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Cursor> _roleCursors = new(StringComparer.OrdinalIgnoreCase);
+    private CursorItem? _selectedCursor;
+    private CursorPack? _selectedPack;
+    private CursorRole? _selectedRole;
+    private string _status = "Pick a cursor pack on the left. Hover each tile to preview, then choose an action.";
+    private bool _isUsingSelectedCursor;
+
     private static string CursorFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "Cursors");
+    private static string FavoritesPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "cursor-favorites.json");
+    private static string RoleMappingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "cursor-role-mappings.json");
+
+    private static readonly CursorRole[] AvailableRoles =
+    [
+        new("Normal Select", "Arrow"), new("Help Select", "Help"), new("Working in Background", "AppStarting"),
+        new("Busy", "Wait"), new("Precision Select", "Crosshair"), new("Text Select", "IBeam"),
+        new("Handwriting", "NWPen"), new("Unavailable", "No"), new("Vertical Resize", "SizeNS"),
+        new("Horizontal Resize", "SizeWE"), new("Diagonal Resize 1", "SizeNWSE"),
+        new("Diagonal Resize 2", "SizeNESW"), new("Move", "SizeAll"), new("Alternate Select", "UpArrow"),
+        new("Link Select", "Hand")
+    ];
 
     public CursorStudioViewModel()
     {
-        Cursors = new ObservableCollection<CursorItem>
-        {
-            new("Classic Arrow", "system://arrow", "PREBUILT · STILL", System.Windows.Input.Cursors.Arrow, true),
-            new("Precision Cross", "system://cross", "PREBUILT · STILL", System.Windows.Input.Cursors.Cross, true),
-            new("Text Select", "system://ibeam", "PREBUILT · STILL", System.Windows.Input.Cursors.IBeam, true),
-            new("Hand Link", "system://hand", "PREBUILT · STILL", System.Windows.Input.Cursors.Hand, true),
-            new("Wait", "system://wait", "PREBUILT · ANIMATED", System.Windows.Input.Cursors.Wait, true),
-            new("Working", "system://appstarting", "PREBUILT · ANIMATED", System.Windows.Input.Cursors.AppStarting, true),
-            new("Move", "system://sizeall", "PREBUILT · STILL", System.Windows.Input.Cursors.SizeAll, true)
-        };
-        _selectedCursor = Cursors[0];
+        Packs = [];
+        Cursors = _allCursors;
+        CursorRoles = new ObservableCollection<CursorRole>(AvailableRoles);
+        _selectedRole = CursorRoles[0];
+
+        _allCursors.Add(new("Classic Arrow", "system://arrow", "SYSTEM · STILL", System.Windows.Input.Cursors.Arrow, true, "Built-in"));
+        _allCursors.Add(new("Precision Cross", "system://cross", "SYSTEM · STILL", System.Windows.Input.Cursors.Cross, true, "Built-in"));
+        _allCursors.Add(new("Text Select", "system://ibeam", "SYSTEM · STILL", System.Windows.Input.Cursors.IBeam, true, "Built-in"));
+        _allCursors.Add(new("Hand Link", "system://hand", "SYSTEM · STILL", System.Windows.Input.Cursors.Hand, true, "Built-in"));
+        _allCursors.Add(new("Wait", "system://wait", "SYSTEM · ANIMATED", System.Windows.Input.Cursors.Wait, true, "Built-in"));
+        _allCursors.Add(new("Working", "system://appstarting", "SYSTEM · ANIMATED", System.Windows.Input.Cursors.AppStarting, true, "Built-in"));
+        _allCursors.Add(new("Move", "system://sizeall", "SYSTEM · STILL", System.Windows.Input.Cursors.SizeAll, true, "Built-in"));
+
+        LoadFavorites();
+        Directory.CreateDirectory(CursorFolder);
+        LoadCursorFolder();
+        LoadRoleMappings();
+        RefreshPacks();
+
+        SelectCursorCommand = new RelayCommand(item => { if (item is CursorItem cursor) SelectedCursor = cursor; });
+        UseCommand = new RelayCommand(_ => UseCursor(), _ => SelectedCursor is not null);
+        SetAsCommand = new RelayCommand(_ => SetAsRole(), _ => SelectedCursor is { IsBuiltIn: false } && SelectedRole is not null);
+        FavoriteCommand = new RelayCommand(_ => ToggleFavorite(), _ => SelectedCursor is not null);
+        TutorialCommand = new RelayCommand(_ => ShowTutorial());
         ImportCommand = new RelayCommand(_ => Import());
         ImportZipCommand = new RelayCommand(_ => ImportZip());
         OpenCursorFolderCommand = new RelayCommand(_ => OpenCursorFolder());
-        ApplyCommand = new RelayCommand(_ => Apply(), _ => SelectedCursor is not null);
         RemoveCommand = new RelayCommand(_ => Remove(), _ => SelectedCursor is { IsBuiltIn: false });
         ResetCommand = new RelayCommand(_ => Reset());
-        Directory.CreateDirectory(CursorFolder);
-        LoadCursorFolder();
+
         var downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
         Directory.CreateDirectory(downloads);
         _downloadsWatcher = new FileSystemWatcher(downloads) { Filter = "*.*", NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size, EnableRaisingEvents = true };
@@ -46,18 +84,50 @@ public sealed class CursorStudioViewModel : ViewModelBase
     }
 
     public ObservableCollection<CursorItem> Cursors { get; }
+    public ObservableCollection<CursorPack> Packs { get; }
+    public ObservableCollection<CursorRole> CursorRoles { get; }
+
+    public CursorPack? SelectedPack
+    {
+        get => _selectedPack;
+        set { if (Set(ref _selectedPack, value)) { OnPropertyChanged(nameof(SelectedPackCount)); OnPropertyChanged(nameof(SelectedPackTitle)); } }
+    }
+    public int SelectedPackCount => SelectedPack?.Cursors.Count ?? 0;
+    public string SelectedPackTitle => SelectedPack?.Name ?? "Cursor Library";
+
     public CursorItem? SelectedCursor
     {
         get => _selectedCursor;
-        set { if (Set(ref _selectedCursor, value)) { ApplyCommand.NotifyCanExecuteChanged(); RemoveCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(PreviewCursor)); } }
+        set
+        {
+            if (!Set(ref _selectedCursor, value)) return;
+            OnPropertyChanged(nameof(PreviewCursor));
+            OnPropertyChanged(nameof(FavoriteButtonLabel));
+            UseCommand?.NotifyCanExecuteChanged();
+            SetAsCommand?.NotifyCanExecuteChanged();
+            FavoriteCommand?.NotifyCanExecuteChanged();
+            RemoveCommand?.NotifyCanExecuteChanged();
+        }
+    }
+    public CursorRole? SelectedRole
+    {
+        get => _selectedRole;
+        set { if (Set(ref _selectedRole, value)) SetAsCommand?.NotifyCanExecuteChanged(); }
     }
     public Cursor PreviewCursor => SelectedCursor?.Cursor ?? System.Windows.Input.Cursors.Arrow;
+    public bool IsUsingSelectedCursor => _isUsingSelectedCursor;
+    public string FavoriteButtonLabel => SelectedCursor?.IsFavorite == true ? "♥  Remove favorite" : "♡  Add favorite";
     public string Status { get => _status; private set => Set(ref _status, value); }
     public string CursorFolderPath => CursorFolder;
+
+    public RelayCommand SelectCursorCommand { get; }
+    public RelayCommand UseCommand { get; }
+    public RelayCommand SetAsCommand { get; }
+    public RelayCommand FavoriteCommand { get; }
+    public RelayCommand TutorialCommand { get; }
     public RelayCommand ImportCommand { get; }
     public RelayCommand ImportZipCommand { get; }
     public RelayCommand OpenCursorFolderCommand { get; }
-    public RelayCommand ApplyCommand { get; }
     public RelayCommand RemoveCommand { get; }
     public RelayCommand ResetCommand { get; }
 
@@ -65,17 +135,15 @@ public sealed class CursorStudioViewModel : ViewModelBase
     {
         var dialog = new OpenFileDialog { Title = "Import cursor files", Filter = "Windows cursor files|*.cur;*.ani|Static cursor|*.cur|Animated cursor|*.ani", Multiselect = true, CheckFileExists = true };
         if (dialog.ShowDialog() != true) return;
-        var added = 0;
-        foreach (var path in dialog.FileNames)
-        {
-            if (AddCursorFile(path, copyIntoLibrary: true)) added++;
-        }
-        Status = added > 0 ? $"Imported {added} cursor file(s) into your FlowX cursor folder." : "No valid cursor files were imported.";
+        var added = dialog.FileNames.Count(path => AddCursorFile(path, copyIntoLibrary: true));
+        RefreshPacks();
+        SelectCurrentCursorPack();
+        Status = added > 0 ? $"Imported {added} cursor file(s) into the Imported pack." : "No valid cursor files were imported.";
     }
 
     private void ImportZip()
     {
-        var dialog = new OpenFileDialog { Title = "Import a cursor ZIP pack", Filter = "Cursor pack archive|*.zip", Multiselect = true, CheckFileExists = true };
+        var dialog = new OpenFileDialog { Title = "Import cursor ZIP packs", Filter = "Cursor pack archive|*.zip", Multiselect = true, CheckFileExists = true };
         if (dialog.ShowDialog() != true) return;
         var totalAdded = 0;
         var skipped = 0;
@@ -84,17 +152,11 @@ public sealed class CursorStudioViewModel : ViewModelBase
             try
             {
                 using var archive = ZipFile.OpenRead(archivePath);
-                var cursorEntries = archive.Entries.Where(e => IsCursorExtension(Path.GetExtension(e.Name))).ToArray();
-                if (cursorEntries.Length > 500 || cursorEntries.Sum(e => e.Length) > 256L * 1024 * 1024)
-                {
-                    skipped++;
-                    continue;
-                }
-
-                var packName = SanitizeFolderName(Path.GetFileNameWithoutExtension(archivePath));
-                var packFolder = GetUniqueDirectory(Path.Combine(CursorFolder, packName));
+                var entries = archive.Entries.Where(e => IsCursorExtension(Path.GetExtension(e.Name))).ToArray();
+                if (entries.Length > 500 || entries.Sum(e => e.Length) > 256L * 1024 * 1024) { skipped++; continue; }
+                var packFolder = GetUniqueDirectory(Path.Combine(CursorFolder, SanitizeFolderName(Path.GetFileNameWithoutExtension(archivePath))));
                 Directory.CreateDirectory(packFolder);
-                foreach (var entry in cursorEntries)
+                foreach (var entry in entries)
                 {
                     if (entry.Length is <= 0 or > 32L * 1024 * 1024) { skipped++; continue; }
                     var fileName = Path.GetFileName(entry.Name);
@@ -103,55 +165,128 @@ public sealed class CursorStudioViewModel : ViewModelBase
                     try
                     {
                         using (var source = entry.Open())
-                        using (var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                            source.CopyTo(target);
-                        if (AddCursorFile(destination, copyIntoLibrary: false)) totalAdded++;
-                        else skipped++;
+                        using (var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None)) source.CopyTo(target);
+                        if (AddCursorFile(destination, copyIntoLibrary: false)) totalAdded++; else skipped++;
                     }
                     catch { skipped++; }
                 }
             }
             catch (Exception ex) { Status = $"Could not open {Path.GetFileName(archivePath)}: {ex.Message}"; }
         }
+        RefreshPacks();
+        SelectCurrentCursorPack();
         Status = totalAdded > 0
-            ? $"Imported {totalAdded} cursor file(s) into separate pack folders.{(skipped > 0 ? $" Skipped {skipped} unsupported or invalid file(s)." : string.Empty)}"
+            ? $"Imported {totalAdded} cursor(s) into pack folders.{(skipped > 0 ? $" Skipped {skipped} unsupported or invalid file(s)." : string.Empty)}"
             : "No valid .cur or .ani files were found in the selected ZIP pack(s).";
     }
 
     private void LoadCursorFolder()
     {
-        foreach (var file in Directory.EnumerateFiles(CursorFolder, "*.*", SearchOption.AllDirectories))
-            if (IsCursorExtension(Path.GetExtension(file))) AddCursorFile(file, copyIntoLibrary: false, select: false);
-        if (Cursors.Count > 7) Status = $"Loaded {Cursors.Count - 7} cursor file(s) from your FlowX cursor folder.";
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(CursorFolder, "*.*", SearchOption.AllDirectories))
+                if (IsCursorExtension(Path.GetExtension(file))) AddCursorFile(file, copyIntoLibrary: false, select: false);
+        }
+        catch (Exception ex) { Status = $"Could not read the cursor library folder: {ex.Message}"; }
+        if (Cursors.Count > 7) Status = $"Loaded {Cursors.Count - 7} cursor(s) from your saved packs.";
     }
 
     private bool AddCursorFile(string sourcePath, bool copyIntoLibrary, bool select = true)
     {
         var extension = Path.GetExtension(sourcePath);
         if (!IsCursorExtension(extension)) return false;
-        var storedPath = sourcePath;
         try
         {
+            var storedPath = sourcePath;
             if (copyIntoLibrary && !IsInsideCursorFolder(sourcePath))
             {
-                var destination = GetUniqueFilePath(Path.Combine(CursorFolder, Path.GetFileName(sourcePath)));
-                File.Copy(sourcePath, destination);
-                storedPath = destination;
+                storedPath = GetUniqueFilePath(Path.Combine(CursorFolder, Path.GetFileName(sourcePath)));
+                File.Copy(sourcePath, storedPath);
             }
             using var stream = File.OpenRead(storedPath);
             var cursor = new Cursor(stream);
-            if (Cursors.Any(x => string.Equals(x.Path, storedPath, StringComparison.OrdinalIgnoreCase))) return false;
-            var item = new CursorItem(Path.GetFileNameWithoutExtension(storedPath), storedPath, extension.TrimStart('.').ToUpperInvariant(), cursor);
-            Cursors.Add(item);
+            if (_allCursors.Any(x => string.Equals(x.Path, storedPath, StringComparison.OrdinalIgnoreCase))) return false;
+            var packName = GetPackName(storedPath);
+            var isFavorite = _favoritePaths.Contains(storedPath);
+            var item = new CursorItem(Path.GetFileNameWithoutExtension(storedPath), storedPath, extension.TrimStart('.').ToUpperInvariant(), cursor, packName: packName, isFavorite: isFavorite);
+            _allCursors.Add(item);
             if (select) SelectedCursor = item;
             return true;
         }
-        catch (Exception ex)
-        {
-            Status = $"Could not load {Path.GetFileName(sourcePath)}: {ex.Message}";
-            return false;
-        }
+        catch (Exception ex) { Status = $"Could not load {Path.GetFileName(sourcePath)}: {ex.Message}"; return false; }
     }
+
+    private void RefreshPacks()
+    {
+        var keepName = SelectedPack?.Name;
+        Packs.Clear();
+        var favorites = _allCursors.Where(c => c.IsFavorite).ToArray();
+        if (favorites.Length > 0) Packs.Add(new CursorPack("Favorites", favorites));
+        foreach (var group in _allCursors.GroupBy(c => c.PackName)
+                     .OrderBy(g => g.Key == "Built-in" ? 0 : 1)
+                     .ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase))
+            Packs.Add(new CursorPack(group.Key, group));
+        SelectedPack = Packs.FirstOrDefault(p => p.Name == keepName) ?? Packs.FirstOrDefault(p => p.Name == "Built-in") ?? Packs.FirstOrDefault();
+        if (SelectedCursor is null && SelectedPack?.Cursors.Count > 0) SelectedCursor = SelectedPack.Cursors[0];
+    }
+
+    private void UseCursor()
+    {
+        if (SelectedCursor is null) return;
+        _isUsingSelectedCursor = true;
+        Status = $"{SelectedCursor.Name} is now used throughout FlowX.";
+    }
+
+    private void SetAsRole()
+    {
+        if (SelectedCursor is not { IsBuiltIn: false } cursor || SelectedRole is null) return;
+        try
+        {
+            using var stream = File.OpenRead(cursor.Path);
+            _roleCursorPaths[SelectedRole.RegistryName] = cursor.Path;
+            _roleCursors[SelectedRole.RegistryName] = new Cursor(stream);
+            SaveRoleMappings();
+            Status = $"{cursor.Name} is set as {SelectedRole.Label} inside FlowX. Windows pointer settings are unchanged.";
+        }
+        catch (Exception ex) { Status = $"Could not set this cursor as {SelectedRole.Label}: {ex.Message}"; }
+    }
+
+    private void ToggleFavorite()
+    {
+        if (SelectedCursor is null) return;
+        SelectedCursor.IsFavorite = !SelectedCursor.IsFavorite;
+        if (SelectedCursor.IsFavorite) _favoritePaths.Add(SelectedCursor.Path); else _favoritePaths.Remove(SelectedCursor.Path);
+        SaveFavorites();
+        var favoriteState = SelectedCursor.IsFavorite;
+        RefreshPacks();
+        OnPropertyChanged(nameof(FavoriteButtonLabel));
+        Status = favoriteState ? $"{SelectedCursor.Name} added to Favorites." : $"{SelectedCursor.Name} removed from Favorites.";
+    }
+
+    private void Remove()
+    {
+        if (SelectedCursor is not { IsBuiltIn: false } cursor) return;
+        if (MessageBox.Show($"Remove {cursor.Name} from the FlowX cursor library and delete its file?", "Remove cursor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            if (File.Exists(cursor.Path) && IsInsideCursorFolder(cursor.Path)) File.Delete(cursor.Path);
+            _allCursors.Remove(cursor);
+            _favoritePaths.Remove(cursor.Path);
+            foreach (var roleName in _roleCursorPaths.Where(pair => string.Equals(pair.Value, cursor.Path, StringComparison.OrdinalIgnoreCase)).Select(pair => pair.Key).ToArray())
+            {
+                _roleCursorPaths.Remove(roleName);
+                _roleCursors.Remove(roleName);
+            }
+            SaveFavorites();
+            SaveRoleMappings();
+            SelectedCursor = _allCursors.FirstOrDefault();
+            RefreshPacks();
+            Status = $"{cursor.Name} removed from the library.";
+        }
+        catch (Exception ex) { Status = $"Could not remove {cursor.Name}: {ex.Message}"; }
+    }
+
+    private void Reset() { _isUsingSelectedCursor = false; Mouse.OverrideCursor = null; Status = "The normal FlowX pointer is restored."; }
 
     private void OpenCursorFolder()
     {
@@ -159,16 +294,113 @@ public sealed class CursorStudioViewModel : ViewModelBase
         Process.Start(new ProcessStartInfo("explorer.exe", CursorFolder) { UseShellExecute = true });
     }
 
+    private void LoadFavorites()
+    {
+        try { foreach (var path in JsonSerializer.Deserialize<string[]>(File.ReadAllText(FavoritesPath)) ?? []) _favoritePaths.Add(path); }
+        catch { }
+    }
+    private void SaveFavorites()
+    {
+        try { Directory.CreateDirectory(Path.GetDirectoryName(FavoritesPath)!); File.WriteAllText(FavoritesPath, JsonSerializer.Serialize(_favoritePaths)); }
+        catch (Exception ex) { Status = $"Could not save favorites: {ex.Message}"; }
+    }
+
+    private void LoadRoleMappings()
+    {
+        try
+        {
+            var mappings = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(RoleMappingsPath));
+            if (mappings is null) return;
+            foreach (var mapping in mappings)
+            {
+                if (!CursorRoles.Any(role => role.RegistryName == mapping.Key) || !File.Exists(mapping.Value)) continue;
+                using var stream = File.OpenRead(mapping.Value);
+                _roleCursorPaths[mapping.Key] = mapping.Value;
+                _roleCursors[mapping.Key] = new Cursor(stream);
+            }
+        }
+        catch { }
+    }
+
+    private void SaveRoleMappings()
+    {
+        try { Directory.CreateDirectory(Path.GetDirectoryName(RoleMappingsPath)!); File.WriteAllText(RoleMappingsPath, JsonSerializer.Serialize(_roleCursorPaths)); }
+        catch (Exception ex) { Status = $"Could not save app cursor roles: {ex.Message}"; }
+    }
+
+    public Cursor? GetRoleCursor(DependencyObject? target)
+    {
+        if (IsCursorPreviewElement(target)) return null;
+        while (target is not null)
+        {
+            var role = target switch
+            {
+                flowX.Controls.CrosshairCanvas => "Precision Select",
+                TextBoxBase or PasswordBox => "Text Select",
+                Hyperlink => "Link Select",
+                ButtonBase => "Link Select",
+                Slider slider => slider.Orientation == Orientation.Horizontal ? "Horizontal Resize" : "Vertical Resize",
+                ProgressBar { IsIndeterminate: true } => "Busy",
+                FrameworkElement { ToolTip: not null } => "Help Select",
+                _ => null
+            };
+            if (role is not null)
+            {
+                var selection = CursorRoles.FirstOrDefault(r => r.Label == role);
+                if (selection is not null && _roleCursors.TryGetValue(selection.RegistryName, out var cursor)) return cursor;
+            }
+            target = GetParent(target);
+        }
+        return _roleCursors.TryGetValue("Arrow", out var normalCursor) ? normalCursor : null;
+    }
+
+    public static bool IsCursorPreviewElement(DependencyObject? target)
+    {
+        while (target is not null)
+        {
+            if (target is FrameworkElement { Tag: string tag } && tag == "CursorTilePreview") return true;
+            target = GetParent(target);
+        }
+        return false;
+    }
+
+    private static DependencyObject? GetParent(DependencyObject item)
+    {
+        if (item is Visual or System.Windows.Media.Media3D.Visual3D) return VisualTreeHelper.GetParent(item);
+        if (item is FrameworkContentElement content) return content.Parent;
+        return LogicalTreeHelper.GetParent(item);
+    }
+
+    private void SelectCurrentCursorPack()
+    {
+        var name = SelectedCursor?.PackName;
+        if (name is not null) SelectedPack = Packs.FirstOrDefault(pack => pack.Name == name) ?? SelectedPack;
+    }
+
+    private void ShowTutorial()
+    {
+        MessageBox.Show(
+            "1. Pick a pack on the left.\n2. Hover a tile to preview; click it to select the cursor.\n3. Use in FlowX applies the selected cursor throughout the app.\n4. Choose an app role and select Set as to apply the cursor only to matching controls in FlowX (for example, Text Select on text fields). Windows pointer settings are never changed.\n5. Add or remove Favorites to keep frequently used cursors together.\n6. Import .cur/.ani files or a ZIP pack; each ZIP becomes its own pack.",
+            "Cursor Studio tutorial", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private static string GetPackName(string path)
+    {
+        var relative = Path.GetRelativePath(CursorFolder, path);
+        var directory = Path.GetDirectoryName(relative);
+        return string.IsNullOrEmpty(directory) || directory == "."
+            ? "Imported"
+            : directory.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+    }
     private static bool IsCursorExtension(string extension) => extension.Equals(".cur", StringComparison.OrdinalIgnoreCase) || extension.Equals(".ani", StringComparison.OrdinalIgnoreCase);
     private static bool IsInsideCursorFolder(string path) => Path.GetFullPath(path).StartsWith(Path.GetFullPath(CursorFolder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     private static string GetUniqueDirectory(string path) { var candidate = path; var index = 2; while (Directory.Exists(candidate)) candidate = $"{path} ({index++})"; return candidate; }
-    private static string GetUniqueFilePath(string path) { if (!File.Exists(path)) return path; var dir = Path.GetDirectoryName(path)!; var name = Path.GetFileNameWithoutExtension(path); var ext = Path.GetExtension(path); var index = 2; string candidate; do { candidate = Path.Combine(dir, $"{name} ({index++}){ext}" ); } while (File.Exists(candidate)); return candidate; }
+    private static string GetUniqueFilePath(string path) { if (!File.Exists(path)) return path; var dir = Path.GetDirectoryName(path)!; var name = Path.GetFileNameWithoutExtension(path); var ext = Path.GetExtension(path); var index = 2; string candidate; do { candidate = Path.Combine(dir, $"{name} ({index++}){ext}"); } while (File.Exists(candidate)); return candidate; }
     private static string SanitizeFolderName(string name) { foreach (var invalid in Path.GetInvalidFileNameChars()) name = name.Replace(invalid, '_'); return string.IsNullOrWhiteSpace(name) ? "Cursor Pack" : name; }
 
     private async void QueueDownloadedCursor(string path)
     {
-        var extension = Path.GetExtension(path);
-        if (!extension.Equals(".cur", StringComparison.OrdinalIgnoreCase) && !extension.Equals(".ani", StringComparison.OrdinalIgnoreCase)) return;
+        if (!IsCursorExtension(Path.GetExtension(path))) return;
         await Task.Delay(900);
         long previousLength = -1;
         try
@@ -179,33 +411,17 @@ public sealed class CursorStudioViewModel : ViewModelBase
                 {
                     var length = new FileInfo(path).Length;
                     if (length == 0 || length != previousLength) { previousLength = length; await Task.Delay(500); continue; }
-                    using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                     await Application.Current.Dispatcher.InvokeAsync(() =>
                     {
                         if (!_seenDownloads.Add(path)) return;
-                        if (AddCursorFile(path, copyIntoLibrary: true))
-                            Status = $"Added {Path.GetFileNameWithoutExtension(path)} from Downloads to your FlowX cursor folder.";
+                        if (AddCursorFile(path, copyIntoLibrary: true)) { RefreshPacks(); Status = $"Added {Path.GetFileNameWithoutExtension(path)} from Downloads."; }
                     });
                     return;
                 }
-                catch (Exception) { await Task.Delay(500); }
+                catch { await Task.Delay(500); }
             }
-            await Application.Current.Dispatcher.InvokeAsync(() => Status = $"Could not load {Path.GetFileName(path)}. Check that the download is a valid Windows .cur or .ani file.");
+            await Application.Current.Dispatcher.InvokeAsync(() => Status = $"Could not load {Path.GetFileName(path)}. Check that it is a valid .cur or .ani file.");
         }
         catch (Exception ex) { await Application.Current.Dispatcher.InvokeAsync(() => Status = $"Could not add {Path.GetFileName(path)}: {ex.Message}"); }
     }
-    private void Apply()
-    {
-        if (SelectedCursor is null || SelectedCursor.IsBuiltIn) return;
-        Mouse.OverrideCursor = SelectedCursor.Cursor;
-        Status = $"{SelectedCursor.Name} is active inside flowX. Restore the normal pointer with the reset button.";
-    }
-    private void Remove()
-    {
-        if (SelectedCursor is null) return;
-        if (ReferenceEquals(Mouse.OverrideCursor, SelectedCursor.Cursor)) Mouse.OverrideCursor = null;
-        Cursors.Remove(SelectedCursor); SelectedCursor = Cursors.FirstOrDefault();
-        Status = "Cursor removed from this session.";
-    }
-    private void Reset() { Mouse.OverrideCursor = null; Status = "Normal pointer restored."; }
 }
