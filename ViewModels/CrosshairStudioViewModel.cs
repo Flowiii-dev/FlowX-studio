@@ -6,6 +6,8 @@ using flowX.Services;
 using System.Windows.Forms;
 using System.Linq;
 using System.IO;
+using System.Text.Json;
+using System.Windows.Threading;
 
 namespace flowX.ViewModels;
 
@@ -23,11 +25,16 @@ public sealed class CrosshairStudioViewModel : ViewModelBase
     private string _imageStatus = "No image loaded";
     private bool _scopeMode;
     private bool _advancedMode;
+    private readonly DispatcherTimer _scopeSaveTimer;
+    private static string ScopeSettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "scope-settings.json");
 
     public CrosshairStudioViewModel(OverlayService overlay)
     {
         _overlay = overlay;
         _scopeMonitor = LoadScopeMonitor();
+        LoadScopeSettings();
+        _scopeSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        _scopeSaveTimer.Tick += (_, _) => { _scopeSaveTimer.Stop(); SaveScopeSettings(); };
         Config = new CrosshairConfig();
         BackgroundChoices = new ObservableCollection<string> { "Dark Cave", "Bright Sky", "Neon Cyber", "Checkerboard" };
         _overlay.StateChanged += (_, _) => RefreshOverlayState();
@@ -68,12 +75,12 @@ public sealed class CrosshairStudioViewModel : ViewModelBase
         _ => new LinearGradientBrush(Color.FromRgb(29, 45, 57), Color.FromRgb(7, 13, 19), 55)
     };
     public bool IsCheckerboard => SelectedBackground == "Checkerboard";
-    public double PreviewScale { get => _previewScale; set => Set(ref _previewScale, Math.Clamp(value, 0.5, 2.5)); }
-    public double ScopeLensDiameter { get => _scopeLensDiameter; set => Set(ref _scopeLensDiameter, Math.Clamp(value, 80, 320)); }
-    public double ScopeMagnification { get => _scopeMagnification; set => Set(ref _scopeMagnification, Math.Clamp(value, 1, 8)); }
-    public double ScopeDimAmount { get => _scopeDimAmount; set => Set(ref _scopeDimAmount, Math.Clamp(value, 0, 0.95)); }
-    public string ScopeLensColor { get => _scopeLensColor; set => Set(ref _scopeLensColor, NormalizeColor(value, "#FFFFA36B")); }
-    public string ScopeDimColor { get => _scopeDimColor; set => Set(ref _scopeDimColor, NormalizeColor(value, "#FF03080E")); }
+    public double PreviewScale { get => _previewScale; set => SaveScopeValue(ref _previewScale, Math.Clamp(value, 0.5, 2.5)); }
+    public double ScopeLensDiameter { get => _scopeLensDiameter; set => SaveScopeValue(ref _scopeLensDiameter, Math.Clamp(value, 80, 320)); }
+    public double ScopeMagnification { get => _scopeMagnification; set => SaveScopeValue(ref _scopeMagnification, Math.Clamp(value, 1, 8)); }
+    public double ScopeDimAmount { get => _scopeDimAmount; set => SaveScopeValue(ref _scopeDimAmount, Math.Clamp(value, 0, 0.95)); }
+    public string ScopeLensColor { get => _scopeLensColor; set => SaveScopeValue(ref _scopeLensColor, NormalizeColor(value, "#FFFFA36B")); }
+    public string ScopeDimColor { get => _scopeDimColor; set => SaveScopeValue(ref _scopeDimColor, NormalizeColor(value, "#FF03080E")); }
     public string ScopeMonitor { get => _scopeMonitor; set { if (Set(ref _scopeMonitor, value)) { OnPropertyChanged(nameof(ScopeMonitorIndex)); SaveScopeMonitor(value); } } }
     public int ScopeMonitorIndex => ScopeMonitor == "Default monitor" ? -1 :
         int.TryParse(ScopeMonitor.AsSpan("Monitor ".Length), out var index) ? index - 1 : -1;
@@ -107,6 +114,58 @@ public sealed class CrosshairStudioViewModel : ViewModelBase
     }
 
     private static string ScopeMonitorPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "scope-monitor.txt");
+    private void SaveScopeValue<T>(ref T field, T value)
+    {
+        if (!Set(ref field, value)) return;
+        _scopeSaveTimer.Stop();
+        _scopeSaveTimer.Start();
+    }
+    private void LoadScopeSettings()
+    {
+        try
+        {
+            var saved = JsonSerializer.Deserialize<SavedScopeSettings>(File.ReadAllText(ScopeSettingsPath));
+            if (saved is null) return;
+            _scopeLensDiameter = Math.Clamp(saved.LensDiameter, 80, 320);
+            _scopeMagnification = Math.Clamp(saved.Magnification, 1, 8);
+            _scopeDimAmount = Math.Clamp(saved.DimAmount, 0, 0.95);
+            _scopeLensColor = NormalizeColor(saved.LensColor, "#FFFFA36B");
+            _scopeDimColor = NormalizeColor(saved.DimColor, "#FF03080E");
+            _previewScale = Math.Clamp(saved.PreviewScale, 0.5, 2.5);
+        }
+        catch { }
+    }
+    private void SaveScopeSettings()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ScopeSettingsPath)!);
+            File.WriteAllText(ScopeSettingsPath, JsonSerializer.Serialize(new SavedScopeSettings
+            {
+                LensDiameter = ScopeLensDiameter,
+                Magnification = ScopeMagnification,
+                DimAmount = ScopeDimAmount,
+                LensColor = ScopeLensColor,
+                DimColor = ScopeDimColor,
+                PreviewScale = PreviewScale
+            }));
+        }
+        catch { }
+    }
+    public void SaveScopeSettingsNow()
+    {
+        _scopeSaveTimer.Stop();
+        SaveScopeSettings();
+    }
+    private sealed class SavedScopeSettings
+    {
+        public double LensDiameter { get; set; } = 136;
+        public double Magnification { get; set; } = 2.5;
+        public double DimAmount { get; set; } = 0.7;
+        public string LensColor { get; set; } = "#FFFFA36B";
+        public string DimColor { get; set; } = "#FF03080E";
+        public double PreviewScale { get; set; } = 1;
+    }
     private static string LoadScopeMonitor() { try { var value = File.ReadAllText(ScopeMonitorPath).Trim(); return value == "Default monitor" || value.StartsWith("Monitor ", StringComparison.Ordinal) ? value : "Default monitor"; } catch { return "Default monitor"; } }
     private static void SaveScopeMonitor(string value) { try { Directory.CreateDirectory(Path.GetDirectoryName(ScopeMonitorPath)!); File.WriteAllText(ScopeMonitorPath, value); } catch { } }
 }

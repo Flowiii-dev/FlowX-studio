@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Globalization;
+using System.Text.Json;
+using System.Windows.Threading;
 using flowX.Models;
 using flowX.Services;
 
@@ -19,6 +21,8 @@ public sealed class MainViewModel : ViewModelBase
     private HotkeyChoice _selectedHotkey;
     private HotkeyChoice _selectedScopeHotkey;
     private string _hotkeyStatus = "Ctrl + Shift + F8 toggles the overlay";
+    private readonly DispatcherTimer _crosshairSaveTimer;
+    private static string CurrentCrosshairPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "current-crosshair.json");
 
     public MainViewModel(PresetService presetService, OverlayService overlay)
     {
@@ -37,6 +41,7 @@ public sealed class MainViewModel : ViewModelBase
             _selectedPreset = firstPreset;
             CrosshairStudio.Config.CopyFrom(_presetService.Read(firstPreset));
         }
+        RestoreCurrentCrosshair();
         Navigation = new ObservableCollection<NavigationItem>
         {
             new("Crosshair Studio", "⊹", "Crosshair"),
@@ -82,6 +87,13 @@ public sealed class MainViewModel : ViewModelBase
         ClearImageCommand = new RelayCommand(_ => ClearImage());
         SelectHotkeyCommand = new RelayCommand(_ => ApplyHotkey());
         SelectScopeHotkeyCommand = new RelayCommand(_ => ApplyScopeHotkey());
+        _crosshairSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        _crosshairSaveTimer.Tick += (_, _) => { _crosshairSaveTimer.Stop(); SaveCurrentCrosshair(); };
+        CrosshairStudio.Config.PropertyChanged += (_, _) =>
+        {
+            _crosshairSaveTimer.Stop();
+            _crosshairSaveTimer.Start();
+        };
     }
 
     public ObservableCollection<NavigationItem> Navigation { get; }
@@ -271,6 +283,39 @@ public sealed class MainViewModel : ViewModelBase
         var defaultPreset = Presets.FirstOrDefault(p => p.Name.Equals("Default", StringComparison.OrdinalIgnoreCase));
         if (defaultPreset is not null) { CrosshairStudio.Config.CopyFrom(_presetService.Read(defaultPreset)); SelectedPreset = defaultPreset; }
         else CrosshairStudio.Config.CopyFrom(new CrosshairConfig());
+    }
+
+    private void RestoreCurrentCrosshair()
+    {
+        try
+        {
+            if (!File.Exists(CurrentCrosshairPath)) return;
+            var saved = JsonSerializer.Deserialize<CrosshairConfig>(File.ReadAllText(CurrentCrosshairPath));
+            if (saved is null) return;
+            if (saved.ImageMode && (string.IsNullOrWhiteSpace(saved.ImagePath) || !File.Exists(saved.ImagePath)))
+            {
+                saved.ImageMode = false;
+                saved.ImagePath = null;
+            }
+            CrosshairStudio.Config.CopyFrom(saved);
+        }
+        catch { }
+    }
+
+    private void SaveCurrentCrosshair()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(CurrentCrosshairPath)!);
+            File.WriteAllText(CurrentCrosshairPath, JsonSerializer.Serialize(CrosshairStudio.Config));
+        }
+        catch { }
+    }
+    public void SaveState()
+    {
+        _crosshairSaveTimer.Stop();
+        SaveCurrentCrosshair();
+        CrosshairStudio.SaveScopeSettingsNow();
     }
 
     private void ExportCs2Config()
