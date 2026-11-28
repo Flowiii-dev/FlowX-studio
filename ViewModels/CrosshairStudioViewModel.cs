@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using System.Windows.Media;
 using flowX.Models;
 using flowX.Services;
@@ -22,6 +23,8 @@ public sealed class CrosshairStudioViewModel : ViewModelBase
     private string _scopeLensColor = "#FFFFA36B";
     private string _scopeDimColor = "#FF03080E";
     private string _scopeMonitor = "Default monitor";
+    private HotkeyChoice _scopeHoldHotkey = HotkeyChoiceFactory.Create(Key.None, ModifierKeys.None);
+    private bool _scopeRightMouseEnabled = true;
     private string _imageStatus = "No image loaded";
     private bool _scopeMode;
     private bool _advancedMode;
@@ -81,6 +84,16 @@ public sealed class CrosshairStudioViewModel : ViewModelBase
     public double ScopeDimAmount { get => _scopeDimAmount; set => SaveScopeValue(ref _scopeDimAmount, Math.Clamp(value, 0, 0.95)); }
     public string ScopeLensColor { get => _scopeLensColor; set => SaveScopeValue(ref _scopeLensColor, NormalizeColor(value, "#FFFFA36B")); }
     public string ScopeDimColor { get => _scopeDimColor; set => SaveScopeValue(ref _scopeDimColor, NormalizeColor(value, "#FF03080E")); }
+    public HotkeyChoice ScopeHoldHotkey
+    {
+        get => _scopeHoldHotkey;
+        set
+        {
+            if (value is null || value == _scopeHoldHotkey) return;
+            if (Set(ref _scopeHoldHotkey, value)) SaveScopeSettingsSoon();
+        }
+    }
+    public bool ScopeRightMouseEnabled { get => _scopeRightMouseEnabled; set => SaveScopeValue(ref _scopeRightMouseEnabled, value); }
     public string ScopeMonitor { get => _scopeMonitor; set { if (Set(ref _scopeMonitor, value)) { OnPropertyChanged(nameof(ScopeMonitorIndex)); SaveScopeMonitor(value); } } }
     public int ScopeMonitorIndex => ScopeMonitor == "Default monitor" ? -1 :
         int.TryParse(ScopeMonitor.AsSpan("Monitor ".Length), out var index) ? index - 1 : -1;
@@ -117,6 +130,10 @@ public sealed class CrosshairStudioViewModel : ViewModelBase
     private void SaveScopeValue<T>(ref T field, T value)
     {
         if (!Set(ref field, value)) return;
+        SaveScopeSettingsSoon();
+    }
+    private void SaveScopeSettingsSoon()
+    {
         _scopeSaveTimer.Stop();
         _scopeSaveTimer.Start();
     }
@@ -132,6 +149,9 @@ public sealed class CrosshairStudioViewModel : ViewModelBase
             _scopeLensColor = NormalizeColor(saved.LensColor, "#FFFFA36B");
             _scopeDimColor = NormalizeColor(saved.DimColor, "#FF03080E");
             _previewScale = Math.Clamp(saved.PreviewScale, 0.5, 2.5);
+            _scopeRightMouseEnabled = saved.RightMouseEnabled;
+            if (Enum.IsDefined(saved.HoldKey))
+                _scopeHoldHotkey = HotkeyChoiceFactory.Create(saved.HoldKey, saved.HoldModifiers);
         }
         catch { }
     }
@@ -147,7 +167,10 @@ public sealed class CrosshairStudioViewModel : ViewModelBase
                 DimAmount = ScopeDimAmount,
                 LensColor = ScopeLensColor,
                 DimColor = ScopeDimColor,
-                PreviewScale = PreviewScale
+                PreviewScale = PreviewScale,
+                RightMouseEnabled = ScopeRightMouseEnabled,
+                HoldKey = ScopeHoldHotkey.Key,
+                HoldModifiers = ScopeHoldHotkey.Modifiers
             }));
         }
         catch { }
@@ -165,6 +188,9 @@ public sealed class CrosshairStudioViewModel : ViewModelBase
         public string LensColor { get; set; } = "#FFFFA36B";
         public string DimColor { get; set; } = "#FF03080E";
         public double PreviewScale { get; set; } = 1;
+        public bool RightMouseEnabled { get; set; } = true;
+        public Key HoldKey { get; set; } = Key.None;
+        public ModifierKeys HoldModifiers { get; set; } = ModifierKeys.None;
     }
     private static string LoadScopeMonitor() { try { var value = File.ReadAllText(ScopeMonitorPath).Trim(); return value == "Default monitor" || value.StartsWith("Monitor ", StringComparison.Ordinal) ? value : "Default monitor"; } catch { return "Default monitor"; } }
     private static void SaveScopeMonitor(string value) { try { Directory.CreateDirectory(Path.GetDirectoryName(ScopeMonitorPath)!); File.WriteAllText(ScopeMonitorPath, value); } catch { } }

@@ -63,7 +63,7 @@ public sealed class CrosshairConfig : INotifyPropertyChanged
         Opacity = Opacity, OffsetX = OffsetX, OffsetY = OffsetY,
         CenterDotEnabled = CenterDotEnabled, CenterDotSize = CenterDotSize,
         CenterDotColor = CenterDotColor, ImageMode = ImageMode, ImagePath = ImagePath,
-        ImageScale = ImageScale
+        ImageScale = ImageScale, ScopeEnabled = ScopeEnabled, ScopeRadius = ScopeRadius, ScopeTickCount = ScopeTickCount
     };
 
     public void CopyFrom(CrosshairConfig source)

@@ -95,11 +95,12 @@ public partial class App : Application
     private static void ActivateExistingInstance()
     {
         var handle = FindWindow(null, "FlowX");
-        if (handle != IntPtr.Zero) SendMessage(handle, WmActivateExistingInstance, IntPtr.Zero, IntPtr.Zero);
+        if (handle != IntPtr.Zero) PostMessage(handle, WmActivateExistingInstance, IntPtr.Zero, IntPtr.Zero);
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr FindWindow(string? lpClassName, string? lpWindowName);
     [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr SendMessage(IntPtr hWnd, int message, IntPtr wParam, IntPtr lParam);
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostMessage(IntPtr hWnd, int message, IntPtr wParam, IntPtr lParam);
 }

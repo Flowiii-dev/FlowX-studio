@@ -1,5 +1,5 @@
 #define AppName "FlowX"
-#define AppVersion "1.2.4"
+#define AppVersion "1.2.5"
 [Setup]
 AppId={{6ECA7A4B-FA3C-4D47-B702-6F6ADAE8D426}
 AppName={#AppName}
@@ -9,8 +9,8 @@ DefaultDirName={localappdata}\Programs\FlowX
 DefaultGroupName=FlowX
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=C:\Users\lulik\Documents\Codex\2026-11-27\po-kat-extra\outputs
 OutputBaseFilename=flowx-setup
 SetupIconFile=..\Resources\Logos\Icon-Ember.ico

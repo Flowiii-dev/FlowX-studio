@@ -4,13 +4,14 @@
 **A lot of tokens went into this btw**
 
 
-FlowX Studio is a Vibecoded Windows desktop tool for cursor styling, crosshair editing, and a circular desktop magnifier. Current release: **1.1.3**.
+FlowX Studio is a Windows desktop tool for cursor styling, crosshair editing, and a circular desktop magnifier. Current release: **1.2.5**.
 
 ## Features
 
 - Live crosshair preview and editable reticle geometry, offsets, colors, center dot, and imported images.
 - Thirty built-in crosshair presets plus per-user custom presets.
-- Scope Studio desktop magnifier centered on the selected display: Default monitor, Monitor 1, Monitor 2, and additional connected displays. The selection is remembered. Hold the right mouse button for temporary focus or use the configurable shortcut to pin it.
+- Scope Studio desktop magnifier centered on the selected display: Default monitor, Monitor 1, Monitor 2, and additional connected displays. The selection is remembered. Configure a custom toggle shortcut and optional hold key; right mouse activation remains independently switchable.
+- Custom keyboard shortcuts for the crosshair toggle and Scope toggle. Choose a key combination in the app; shortcuts are saved between launches. Scope hold accepts a single key or combination.
 - Cursor Studio with prebuilt cursors and `.cur` / `.ani` import and preview.
 - Gallery Hub linking to online cursor libraries.
 - Color themes, custom accent colors, light/dark/OLED/custom-gradient backgrounds, and theme-aware contrast.
@@ -34,7 +35,7 @@ dotnet run --project .\flowX.csproj
 To create a self-contained Windows x64 publish folder:
 
 ```powershell
-dotnet publish .\flowX.csproj -c Release -r win-x64 --self-contained true -p:Version=1.1.0 -o .\publish
+dotnet publish .\flowX.csproj -c Release -r win-x64 --self-contained true -p:Version=1.2.5 -o .\publish
 ```
 
 Custom presets and application settings are stored in `%AppData%\flowX`.

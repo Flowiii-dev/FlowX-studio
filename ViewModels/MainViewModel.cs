@@ -23,6 +23,7 @@ public sealed class MainViewModel : ViewModelBase
     private string _hotkeyStatus = "Ctrl + Shift + F8 toggles the overlay";
     private readonly DispatcherTimer _crosshairSaveTimer;
     private static string CurrentCrosshairPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "current-crosshair.json");
+    private static string HotkeySettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "hotkeys.json");
 
     public MainViewModel(PresetService presetService, OverlayService overlay)
     {
@@ -51,22 +52,9 @@ public sealed class MainViewModel : ViewModelBase
         };
         _selectedNavigation = Navigation[0];
         _currentPage = CrosshairStudio;
-        HotkeyChoices = new ObservableCollection<HotkeyChoice>
-        {
-            new("Ctrl + Shift + F8", Key.F8, ModifierKeys.Control | ModifierKeys.Shift),
-            new("Ctrl + Shift + F9", Key.F9, ModifierKeys.Control | ModifierKeys.Shift),
-            new("Ctrl + Shift + F10", Key.F10, ModifierKeys.Control | ModifierKeys.Shift),
-            new("Ctrl + Alt + F8", Key.F8, ModifierKeys.Control | ModifierKeys.Alt)
-        };
-        _selectedHotkey = HotkeyChoices[0];
-        ScopeHotkeyChoices = new ObservableCollection<HotkeyChoice>
-        {
-            new("Ctrl + Shift + F9", Key.F9, ModifierKeys.Control | ModifierKeys.Shift),
-            new("Ctrl + Shift + F10", Key.F10, ModifierKeys.Control | ModifierKeys.Shift),
-            new("Ctrl + Shift + F11", Key.F11, ModifierKeys.Control | ModifierKeys.Shift),
-            new("Ctrl + Alt + F9", Key.F9, ModifierKeys.Control | ModifierKeys.Alt)
-        };
-        _selectedScopeHotkey = ScopeHotkeyChoices[0];
+        _selectedHotkey = HotkeyChoiceFactory.Create(Key.F8, ModifierKeys.Control | ModifierKeys.Shift);
+        _selectedScopeHotkey = HotkeyChoiceFactory.Create(Key.F9, ModifierKeys.Control | ModifierKeys.Shift);
+        LoadHotkeys();
         _overlay.StateChanged += (_, _) => { OnPropertyChanged(nameof(OverlayEnabled)); OnPropertyChanged(nameof(ScopeHotkeyStatus)); HotkeyStatus = _overlay.HotkeyStatus; };
 
         SelectNavigationCommand = new RelayCommand(SelectNavigation);
@@ -85,8 +73,6 @@ public sealed class MainViewModel : ViewModelBase
         ResetConfigCommand = new RelayCommand(_ => ResetConfig());
         ImportImageCommand = new RelayCommand(_ => ImportImage());
         ClearImageCommand = new RelayCommand(_ => ClearImage());
-        SelectHotkeyCommand = new RelayCommand(_ => ApplyHotkey());
-        SelectScopeHotkeyCommand = new RelayCommand(_ => ApplyScopeHotkey());
         _crosshairSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         _crosshairSaveTimer.Tick += (_, _) => { _crosshairSaveTimer.Stop(); SaveCurrentCrosshair(); };
         CrosshairStudio.Config.PropertyChanged += (_, _) =>
@@ -100,8 +86,6 @@ public sealed class MainViewModel : ViewModelBase
     public ObservableCollection<PresetEntry> Presets { get; }
     public LibraryViewModel Library { get; }
     public AddInsViewModel AddIns { get; }
-    public ObservableCollection<HotkeyChoice> HotkeyChoices { get; }
-    public ObservableCollection<HotkeyChoice> ScopeHotkeyChoices { get; }
     public CrosshairStudioViewModel CrosshairStudio { get; }
     public CursorStudioViewModel CursorStudio { get; }
     public ScopeStudioViewModel ScopeStudio { get; }
@@ -123,8 +107,30 @@ public sealed class MainViewModel : ViewModelBase
             }
         }
     }
-    public HotkeyChoice SelectedHotkey { get => _selectedHotkey; set { if (Set(ref _selectedHotkey, value)) ApplyHotkey(); } }
-    public HotkeyChoice SelectedScopeHotkey { get => _selectedScopeHotkey; set { if (Set(ref _selectedScopeHotkey, value)) ApplyScopeHotkey(); } }
+    public HotkeyChoice SelectedHotkey
+    {
+        get => _selectedHotkey;
+        set
+        {
+            if (value is null || value == _selectedHotkey) return;
+            var previous = _selectedHotkey;
+            if (!Set(ref _selectedHotkey, value)) return;
+            if (ApplyHotkey()) SaveHotkeys();
+            else { _selectedHotkey = previous; OnPropertyChanged(nameof(SelectedHotkey)); }
+        }
+    }
+    public HotkeyChoice SelectedScopeHotkey
+    {
+        get => _selectedScopeHotkey;
+        set
+        {
+            if (value is null || value == _selectedScopeHotkey) return;
+            var previous = _selectedScopeHotkey;
+            if (!Set(ref _selectedScopeHotkey, value)) return;
+            if (ApplyScopeHotkey()) SaveHotkeys();
+            else { _selectedScopeHotkey = previous; OnPropertyChanged(nameof(SelectedScopeHotkey)); }
+        }
+    }
     public string ScopeHotkeyStatus => _overlay.ScopeHotkeyStatus;
     public string HotkeyStatus { get => _hotkeyStatus; private set => Set(ref _hotkeyStatus, value); }
     public bool OverlayEnabled => _overlay.IsEnabled;
@@ -157,13 +163,12 @@ public sealed class MainViewModel : ViewModelBase
     public RelayCommand ResetConfigCommand { get; }
     public RelayCommand ImportImageCommand { get; }
     public RelayCommand ClearImageCommand { get; }
-    public RelayCommand SelectHotkeyCommand { get; }
-    public RelayCommand SelectScopeHotkeyCommand { get; }
     public void SetColorScheme(string name) => Settings.SelectedScheme = name;
 
     public void Initialize(Window window)
     {
         _overlay.Initialize(window, CrosshairStudio.Config, CrosshairStudio, () => { if (SelectedNavigation.Section != "Scope") _overlay.Toggle(); }, _selectedHotkey.Key, _selectedHotkey.Modifiers);
+        _overlay.SetScopeHotkey(_selectedScopeHotkey.Key, _selectedScopeHotkey.Modifiers);
         HotkeyStatus = _overlay.HotkeyStatus;
         CrosshairStudio.RefreshOverlayState();
     }
@@ -207,19 +212,19 @@ public sealed class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(PageTitle));
         OnPropertyChanged(nameof(PageDescription));
     }
-    private void ApplyHotkey()
+    private bool ApplyHotkey()
     {
-        if (_selectedHotkey is null) return;
+        if (_selectedHotkey is null) return false;
         var success = _overlay.SetHotkey(_selectedHotkey.Key, _selectedHotkey.Modifiers);
         HotkeyStatus = _overlay.HotkeyStatus;
-        if (!success && Application.Current?.MainWindow is { IsLoaded: true } owner)
-            MessageBox.Show(owner, HotkeyStatus, "Hotkey unavailable", MessageBoxButton.OK, MessageBoxImage.Information);
+        return success;
     }
-    private void ApplyScopeHotkey()
+    private bool ApplyScopeHotkey()
     {
-        if (_selectedScopeHotkey is null) return;
-        _overlay.SetScopeHotkey(_selectedScopeHotkey.Key, _selectedScopeHotkey.Modifiers);
+        if (_selectedScopeHotkey is null) return false;
+        var success = _overlay.SetScopeHotkey(_selectedScopeHotkey.Key, _selectedScopeHotkey.Modifiers);
         OnPropertyChanged(nameof(ScopeHotkeyStatus));
+        return success;
     }
     private void LoadSelectedPreset()
     {
@@ -316,6 +321,46 @@ public sealed class MainViewModel : ViewModelBase
         _crosshairSaveTimer.Stop();
         SaveCurrentCrosshair();
         CrosshairStudio.SaveScopeSettingsNow();
+        SaveHotkeys();
+    }
+
+    private void LoadHotkeys()
+    {
+        try
+        {
+            if (!File.Exists(HotkeySettingsPath)) return;
+            var saved = JsonSerializer.Deserialize<SavedHotkeys>(File.ReadAllText(HotkeySettingsPath));
+            if (saved is null) return;
+            if (Enum.IsDefined(saved.CrosshairKey) && saved.CrosshairKey != Key.None)
+                _selectedHotkey = HotkeyChoiceFactory.Create(saved.CrosshairKey, saved.CrosshairModifiers);
+            if (Enum.IsDefined(saved.ScopeToggleKey) && saved.ScopeToggleKey != Key.None)
+                _selectedScopeHotkey = HotkeyChoiceFactory.Create(saved.ScopeToggleKey, saved.ScopeToggleModifiers);
+        }
+        catch { }
+    }
+
+    private void SaveHotkeys()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(HotkeySettingsPath)!);
+            File.WriteAllText(HotkeySettingsPath, JsonSerializer.Serialize(new SavedHotkeys
+            {
+                CrosshairKey = _selectedHotkey.Key,
+                CrosshairModifiers = _selectedHotkey.Modifiers,
+                ScopeToggleKey = _selectedScopeHotkey.Key,
+                ScopeToggleModifiers = _selectedScopeHotkey.Modifiers
+            }));
+        }
+        catch { }
+    }
+
+    private sealed class SavedHotkeys
+    {
+        public Key CrosshairKey { get; set; } = Key.F8;
+        public ModifierKeys CrosshairModifiers { get; set; } = ModifierKeys.Control | ModifierKeys.Shift;
+        public Key ScopeToggleKey { get; set; } = Key.F9;
+        public ModifierKeys ScopeToggleModifiers { get; set; } = ModifierKeys.Control | ModifierKeys.Shift;
     }
 
     private void ExportCs2Config()

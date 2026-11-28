@@ -138,7 +138,7 @@
                     <Border Background="#18283A" CornerRadius="7" Padding="11" Margin="0,0,0,10" Visibility="{Binding ScopeMode, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Invert}">
                         <StackPanel>
                             <TextBlock Text="OVERLAY HOTKEY" Style="{StaticResource SectionHeader}" Margin="0,0,0,6"/>
-                            <ComboBox ItemsSource="{Binding DataContext.HotkeyChoices, RelativeSource={RelativeSource AncestorType=Window}}" DisplayMemberPath="Label" SelectedItem="{Binding DataContext.SelectedHotkey, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}" ToolTip="Choose a global keyboard shortcut"/>
+                            <controls:HotkeyCaptureControl SelectedHotkey="{Binding DataContext.SelectedHotkey, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}" HorizontalAlignment="Left" ToolTip="Choose a global keyboard shortcut"/>
                             <TextBlock Text="{Binding DataContext.HotkeyStatus, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource MutedBrush}" FontSize="9" Margin="0,5,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>

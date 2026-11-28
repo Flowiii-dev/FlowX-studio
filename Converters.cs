@@ -32,6 +32,11 @@ public sealed class BooleanToVisibilityConverter : IValueConverter
 }
 public sealed class ComboBoxDisplayConverter : IValueConverter
 {
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is flowX.Models.HotkeyChoice choice ? choice.Label : value?.ToString() ?? string.Empty;
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch
+    {
+        flowX.Models.HotkeyChoice choice => choice.Label,
+        flowX.ViewModels.CursorRole role => role.Label,
+        _ => value?.ToString() ?? string.Empty
+    };
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }

@@ -1,0 +1,9 @@
+<UserControl x:Class="flowX.Controls.HotkeyCaptureControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False" PreviewKeyDown="OnPreviewKeyDown" LostKeyboardFocus="OnLostKeyboardFocus">
+    <Button x:Name="CaptureButton" Style="{StaticResource QuietButton}" MinWidth="210" HorizontalContentAlignment="Left"
+            Click="OnCaptureClick" ToolTip="Click and press a key or key combination. Global toggles require Ctrl, Alt, or Windows. Escape cancels; Delete clears optional shortcuts.">
+        <TextBlock x:Name="CaptureLabel" Text="Set shortcut" />
+    </Button>
+</UserControl>

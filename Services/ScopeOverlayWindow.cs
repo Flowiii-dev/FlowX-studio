@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using System.Windows.Forms;
@@ -21,7 +22,7 @@ internal sealed class ScopeOverlayWindow : Window
     private readonly ScaleTransform _lensScale = new(1, 1);
     private bool _pinned;
     private bool _hiding;
-    public bool RightButtonEnabled { get; set; } = true;
+    public bool RightButtonEnabled { get => _settings.ScopeRightMouseEnabled; set => _settings.ScopeRightMouseEnabled = value; }
     public event Action? BecameVisible;
     private readonly Image _lensImage = new() { Stretch = Stretch.Fill };
     private readonly Ellipse _lensBorder = new() { Visibility = Visibility.Collapsed, IsHitTestVisible = false };
@@ -50,7 +51,11 @@ internal sealed class ScopeOverlayWindow : Window
     private void RefreshFrame()
     {
         var rightHeld = RightButtonEnabled && (GetAsyncKeyState(0x02) & 0x8000) != 0;
-        UpdateVisibility(rightHeld);
+        var hold = _settings.ScopeHoldHotkey;
+        var keyHeld = hold.Key != Key.None &&
+            (GetAsyncKeyState(KeyInterop.VirtualKeyFromKey(hold.Key)) & 0x8000) != 0 &&
+            ModifiersHeld(hold.Modifiers);
+        UpdateVisibility(rightHeld || keyHeld);
         if (!IsVisible || ActualWidth <= 0 || ActualHeight <= 0) return;
 
         var diameter = Math.Clamp(_settings.ScopeLensDiameter, 80, 320);
@@ -97,6 +102,15 @@ internal sealed class ScopeOverlayWindow : Window
         }
         catch { return new SolidColorBrush(fallback); }
     }
+
+    private static bool ModifiersHeld(ModifierKeys modifiers) =>
+        (!modifiers.HasFlag(ModifierKeys.Control) || IsEitherKeyDown(0xA2, 0xA3)) &&
+        (!modifiers.HasFlag(ModifierKeys.Shift) || IsEitherKeyDown(0xA0, 0xA1)) &&
+        (!modifiers.HasFlag(ModifierKeys.Alt) || IsEitherKeyDown(0xA4, 0xA5)) &&
+        (!modifiers.HasFlag(ModifierKeys.Windows) || IsEitherKeyDown(0x5B, 0x5C));
+
+    private static bool IsEitherKeyDown(int leftKey, int rightKey) =>
+        (GetAsyncKeyState(leftKey) & 0x8000) != 0 || (GetAsyncKeyState(rightKey) & 0x8000) != 0;
 
     private void UpdateVisibility(bool rightHeld = false)
     {
