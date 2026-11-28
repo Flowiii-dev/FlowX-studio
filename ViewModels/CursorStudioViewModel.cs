@@ -10,6 +10,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Microsoft.Win32;
 using flowX.Models;
 
@@ -30,6 +31,10 @@ public sealed class CursorStudioViewModel : ViewModelBase
     private CursorRole? _selectedRole;
     private string _status = "Pick a cursor pack on the left. Hover each tile to preview, then choose an action.";
     private bool _isUsingSelectedCursor;
+    private bool _isImportingZip;
+    private bool _isLoadingLibrary;
+    private int _cursorPage;
+    private const int CursorPageSize = 48;
 
     private static string CursorFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "Cursors");
     private static string FavoritesPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "flowX", "cursor-favorites.json");
@@ -57,6 +62,7 @@ public sealed class CursorStudioViewModel : ViewModelBase
     {
         Packs = [];
         Cursors = _allCursors;
+        VisibleCursors = [];
         CursorRoles = new ObservableCollection<CursorRole>(AvailableRoles);
         _selectedRole = CursorRoles[0];
 
@@ -70,7 +76,6 @@ public sealed class CursorStudioViewModel : ViewModelBase
 
         LoadFavorites();
         Directory.CreateDirectory(CursorFolder);
-        LoadCursorFolder();
         LoadRoleMappings();
         RefreshPacks();
 
@@ -80,7 +85,9 @@ public sealed class CursorStudioViewModel : ViewModelBase
         FavoriteCommand = new RelayCommand(_ => ToggleFavorite(), _ => SelectedCursor is not null);
         TutorialCommand = new RelayCommand(_ => ShowTutorial());
         ImportCommand = new RelayCommand(_ => Import());
-        ImportZipCommand = new RelayCommand(_ => ImportZip());
+        ImportZipCommand = new RelayCommand(_ => _ = ImportZipAsync(), _ => !_isImportingZip && !_isLoadingLibrary);
+        PreviousCursorPageCommand = new RelayCommand(_ => ChangeCursorPage(-1), _ => _cursorPage > 0);
+        NextCursorPageCommand = new RelayCommand(_ => ChangeCursorPage(1), _ => _cursorPage + 1 < PageCount);
         OpenCursorFolderCommand = new RelayCommand(_ => OpenCursorFolder());
         RemoveCommand = new RelayCommand(_ => Remove(), _ => SelectedCursor is { IsBuiltIn: false });
         ResetCommand = new RelayCommand(_ => Reset());
@@ -91,19 +98,31 @@ public sealed class CursorStudioViewModel : ViewModelBase
         _downloadsWatcher = new FileSystemWatcher(downloads) { Filter = "*.*", NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size, EnableRaisingEvents = true };
         _downloadsWatcher.Created += (_, e) => QueueDownloadedCursor(e.FullPath);
         _downloadsWatcher.Renamed += (_, e) => QueueDownloadedCursor(e.FullPath);
+
+        _ = LoadCursorFolderAsync();
     }
 
     public ObservableCollection<CursorItem> Cursors { get; }
+    public ObservableCollection<CursorItem> VisibleCursors { get; }
     public ObservableCollection<CursorPack> Packs { get; }
     public ObservableCollection<CursorRole> CursorRoles { get; }
 
     public CursorPack? SelectedPack
     {
         get => _selectedPack;
-        set { if (Set(ref _selectedPack, value)) { OnPropertyChanged(nameof(SelectedPackCount)); OnPropertyChanged(nameof(SelectedPackTitle)); } }
+        set
+        {
+            if (!Set(ref _selectedPack, value)) return;
+            _cursorPage = 0;
+            OnPropertyChanged(nameof(SelectedPackCount));
+            OnPropertyChanged(nameof(SelectedPackTitle));
+            UpdateVisibleCursors();
+        }
     }
     public int SelectedPackCount => SelectedPack?.Cursors.Count ?? 0;
     public string SelectedPackTitle => SelectedPack?.Name ?? "Cursor Library";
+    public int PageCount => Math.Max(1, (SelectedPackCount + CursorPageSize - 1) / CursorPageSize);
+    public string CursorPageSummary => $"{_cursorPage + 1} / {PageCount}";
 
     public CursorItem? SelectedCursor
     {
@@ -137,6 +156,8 @@ public sealed class CursorStudioViewModel : ViewModelBase
     public RelayCommand TutorialCommand { get; }
     public RelayCommand ImportCommand { get; }
     public RelayCommand ImportZipCommand { get; }
+    public RelayCommand PreviousCursorPageCommand { get; }
+    public RelayCommand NextCursorPageCommand { get; }
     public RelayCommand OpenCursorFolderCommand { get; }
     public RelayCommand RemoveCommand { get; }
     public RelayCommand ResetCommand { get; }
@@ -152,19 +173,70 @@ public sealed class CursorStudioViewModel : ViewModelBase
         Status = added > 0 ? $"Imported {added} cursor file(s) into the Imported pack." : "No valid cursor files were imported.";
     }
 
-    private void ImportZip()
+    private async Task ImportZipAsync()
     {
         var dialog = new OpenFileDialog { Title = "Import cursor ZIP packs", Filter = "Cursor pack archive|*.zip", Multiselect = true, CheckFileExists = true };
         if (dialog.ShowDialog() != true) return;
-        var totalAdded = 0;
+        _isImportingZip = true;
+        ImportZipCommand.NotifyCanExecuteChanged();
+        Status = "Importing cursor pack(s)… FlowX will stay responsive while the ZIP files are read.";
+        try
+        {
+            var extracted = await Task.Run(() => ExtractCursorArchives(dialog.FileNames));
+            var totalAdded = 0;
+            var skipped = extracted.Skipped;
+            CursorItem? lastImported = null;
+            for (var i = 0; i < extracted.Files.Count; i++)
+            {
+                var path = extracted.Files[i];
+                if (AddCursorFile(path, copyIntoLibrary: false, select: false))
+                {
+                    totalAdded++;
+                    lastImported = _allCursors[^1];
+                }
+                else skipped++;
+
+                if ((i + 1) % 8 == 0 || i + 1 == extracted.Files.Count)
+                {
+                    Status = $"Loading cursor previews… {i + 1} of {extracted.Files.Count}";
+                    await Task.Yield();
+                }
+            }
+
+            if (lastImported is not null) SelectedCursor = lastImported;
+            RefreshPacks();
+            SelectCurrentCursorPack();
+            var errors = extracted.Errors.Count > 0 ? $" {extracted.Errors[0]}" : string.Empty;
+            Status = totalAdded > 0
+                ? $"Imported {totalAdded} cursor(s) into pack folders.{(skipped > 0 ? $" Skipped {skipped} unsupported or invalid file(s)." : string.Empty)}{errors}"
+                : $"No valid .cur or .ani files were found in the selected ZIP pack(s).{errors}";
+        }
+        catch (Exception ex) { Status = $"ZIP import failed: {ex.Message}"; }
+        finally
+        {
+            _isImportingZip = false;
+            ImportZipCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private static (List<string> Files, int Skipped, List<string> Errors) ExtractCursorArchives(IEnumerable<string> archivePaths)
+    {
+        var files = new List<string>();
         var skipped = 0;
-        foreach (var archivePath in dialog.FileNames)
+        var errors = new List<string>();
+        foreach (var archivePath in archivePaths)
         {
             try
             {
                 using var archive = ZipFile.OpenRead(archivePath);
                 var entries = archive.Entries.Where(e => IsCursorExtension(Path.GetExtension(e.Name))).ToArray();
-                if (entries.Length > 500 || entries.Sum(e => e.Length) > 256L * 1024 * 1024) { skipped++; continue; }
+                if (entries.Length > 500 || entries.Sum(e => e.Length) > 256L * 1024 * 1024)
+                {
+                    skipped++;
+                    errors.Add($"{Path.GetFileName(archivePath)} exceeds the supported pack size.");
+                    continue;
+                }
+
                 var packFolder = GetUniqueDirectory(Path.Combine(CursorFolder, SanitizeFolderName(Path.GetFileNameWithoutExtension(archivePath))));
                 Directory.CreateDirectory(packFolder);
                 foreach (var entry in entries)
@@ -175,31 +247,88 @@ public sealed class CursorStudioViewModel : ViewModelBase
                     var destination = GetUniqueFilePath(Path.Combine(packFolder, fileName));
                     try
                     {
-                        using (var source = entry.Open())
-                        using (var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None)) source.CopyTo(target);
-                        if (AddCursorFile(destination, copyIntoLibrary: false)) totalAdded++; else skipped++;
+                        using var source = entry.Open();
+                        using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                        CopyZipEntry(source, target, entry.Length);
+                        files.Add(destination);
                     }
-                    catch { skipped++; }
+                    catch
+                    {
+                        try { File.Delete(destination); } catch { }
+                        skipped++;
+                    }
                 }
             }
-            catch (Exception ex) { Status = $"Could not open {Path.GetFileName(archivePath)}: {ex.Message}"; }
+            catch (Exception ex)
+            {
+                skipped++;
+                errors.Add($"Could not open {Path.GetFileName(archivePath)}: {ex.Message}");
+            }
         }
-        RefreshPacks();
-        SelectCurrentCursorPack();
-        Status = totalAdded > 0
-            ? $"Imported {totalAdded} cursor(s) into pack folders.{(skipped > 0 ? $" Skipped {skipped} unsupported or invalid file(s)." : string.Empty)}"
-            : "No valid .cur or .ani files were found in the selected ZIP pack(s).";
+        return (files, skipped, errors);
     }
 
-    private void LoadCursorFolder()
+    private static void CopyZipEntry(Stream source, Stream destination, long expectedLength)
     {
+        var buffer = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            total += read;
+            if (total > expectedLength || total > 32L * 1024 * 1024)
+                throw new InvalidDataException("A cursor file expanded beyond its declared size.");
+            destination.Write(buffer, 0, read);
+        }
+        if (total != expectedLength) throw new InvalidDataException("A cursor file was incomplete.");
+    }
+
+    private void ChangeCursorPage(int offset)
+    {
+        var nextPage = Math.Clamp(_cursorPage + offset, 0, PageCount - 1);
+        if (nextPage == _cursorPage) return;
+        _cursorPage = nextPage;
+        UpdateVisibleCursors();
+    }
+
+    private void UpdateVisibleCursors()
+    {
+        if (_cursorPage >= PageCount) _cursorPage = PageCount - 1;
+        var pageItems = SelectedPack?.Cursors.Skip(_cursorPage * CursorPageSize).Take(CursorPageSize).ToArray() ?? [];
+        VisibleCursors.Clear();
+        foreach (var cursor in pageItems) VisibleCursors.Add(cursor);
+        OnPropertyChanged(nameof(PageCount));
+        OnPropertyChanged(nameof(CursorPageSummary));
+        PreviousCursorPageCommand?.NotifyCanExecuteChanged();
+        NextCursorPageCommand?.NotifyCanExecuteChanged();
+    }
+
+    private async Task LoadCursorFolderAsync()
+    {
+        _isLoadingLibrary = true;
+        ImportZipCommand.NotifyCanExecuteChanged();
         try
         {
-            foreach (var file in Directory.EnumerateFiles(CursorFolder, "*.*", SearchOption.AllDirectories))
-                if (IsCursorExtension(Path.GetExtension(file))) AddCursorFile(file, copyIntoLibrary: false, select: false);
+            var files = await Task.Run(() => Directory.EnumerateFiles(CursorFolder, "*.*", SearchOption.AllDirectories)
+                .Where(file => IsCursorExtension(Path.GetExtension(file))).ToArray());
+            for (var i = 0; i < files.Length; i++)
+            {
+                AddCursorFile(files[i], copyIntoLibrary: false, select: false);
+                if ((i + 1) % 8 == 0 || i + 1 == files.Length)
+                {
+                    Status = $"Loading saved cursors… {i + 1} of {files.Length}";
+                    await Task.Yield();
+                }
+            }
+            if (files.Length > 0) Status = $"Loaded {files.Length} saved cursor file(s) from your packs.";
         }
         catch (Exception ex) { Status = $"Could not read the cursor library folder: {ex.Message}"; }
-        if (Cursors.Count > 7) Status = $"Loaded {Cursors.Count - 7} cursor(s) from your saved packs.";
+        finally
+        {
+            _isLoadingLibrary = false;
+            RefreshPacks();
+            ImportZipCommand.NotifyCanExecuteChanged();
+        }
     }
 
     private bool AddCursorFile(string sourcePath, bool copyIntoLibrary, bool select = true)

@@ -41,16 +41,25 @@ public partial class App : Application
         window.Icon = vm.Settings.TaskbarIconSource;
         SettingsViewModel.ThemeChanged += theme => window.Dispatcher.Invoke(() => { window.Icon = vm.Settings.TaskbarIconSource; _trayService?.SetTheme(theme, vm.Settings.CustomAccentColor); });
         SettingsViewModel.TrayEnabledChanged += enabled => window.Dispatcher.Invoke(() => { if (_trayService is not null) _trayService.Visible = enabled; });
-        _trayService = new TrayService(
-            () => window.Dispatcher.Invoke(() => { window.Show(); window.WindowState = WindowState.Normal; window.Activate(); }),
-            () => window.Dispatcher.Invoke(() => _overlayService?.Toggle()),
-            () => window.Dispatcher.Invoke(() => _overlayService?.TogglePinnedScope()),
-            () => window.Dispatcher.Invoke(() => _overlayService?.ToggleScopeRightButton()),
-            () => window.Dispatcher.Invoke(() => vm.ResetCursorCommand.Execute(null)),
-            theme => window.Dispatcher.Invoke(() => vm.SetColorScheme(theme)),
-            () => window.Dispatcher.Invoke(() => { IsExiting = true; Shutdown(); }));
-        _trayService.SetTheme(vm.Settings.SelectedScheme, vm.Settings.CustomAccentColor);
-        _trayService.Visible = vm.Settings.TrayEnabled;
+        try
+        {
+            _trayService = new TrayService(
+                () => window.Dispatcher.Invoke(() => { window.Show(); window.WindowState = WindowState.Normal; window.Activate(); }),
+                () => window.Dispatcher.Invoke(() => _overlayService?.Toggle()),
+                () => window.Dispatcher.Invoke(() => _overlayService?.TogglePinnedScope()),
+                () => window.Dispatcher.Invoke(() => _overlayService?.ToggleScopeRightButton()),
+                () => window.Dispatcher.Invoke(() => vm.ResetCursorCommand.Execute(null)),
+                theme => window.Dispatcher.Invoke(() => vm.SetColorScheme(theme)),
+                () => window.Dispatcher.Invoke(() => { IsExiting = true; Shutdown(); }));
+            _trayService.SetTheme(vm.Settings.SelectedScheme, vm.Settings.CustomAccentColor);
+            _trayService.Visible = vm.Settings.TrayEnabled;
+        }
+        catch
+        {
+            // Tray integration is optional; do not prevent the main window from opening.
+            _trayService?.Dispose();
+            _trayService = null;
+        }
         window.Show();
         _ = new UpdateService().CheckAndOfferAsync(window);
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.6 — 2026-11-28
+
+### Fixed
+
+- ZIP cursor packs are extracted in the background, so large imports do not freeze the app window.
+- Cursor previews load in batches while the gallery remains responsive.
+- Large cursor packs are paginated so the gallery renders only 48 previews at a time.
+- ZIP entry extraction now checks the actual expanded size and cleans up incomplete files.
+
 ## 1.2.5 — 2026-11-28
 
 ### Added
