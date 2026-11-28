@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.7 — 2026-11-28
+
+### Fixed
+
+- Scope lens scaling now uses high-quality resampling to reduce jagged visual artifacts.
+- System cursor assignment uses the Windows system-cursor API for supported roles, with a registry reload fallback for the remaining roles.
+- Cursor packs now show a cursor thumbnail in each tile before hover; hovering still applies the cursor as a live preview.
+- Cursor thumbnails refresh when the app color theme changes.
+
 ## 1.2.6 — 2026-11-28
 
 ### Fixed

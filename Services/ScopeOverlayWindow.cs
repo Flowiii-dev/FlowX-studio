@@ -24,7 +24,7 @@ internal sealed class ScopeOverlayWindow : Window
     private bool _hiding;
     public bool RightButtonEnabled { get => _settings.ScopeRightMouseEnabled; set => _settings.ScopeRightMouseEnabled = value; }
     public event Action? BecameVisible;
-    private readonly Image _lensImage = new() { Stretch = Stretch.Fill };
+    private readonly Image _lensImage = new() { Stretch = Stretch.Fill, SnapsToDevicePixels = true };
     private readonly Ellipse _lensBorder = new() { Visibility = Visibility.Collapsed, IsHitTestVisible = false };
     private readonly System.Windows.Shapes.Path _dimMask = new() { IsHitTestVisible = false };
     private const int WsExTransparent = 0x00000020, WsExToolWindow = 0x00000080, WsExLayered = 0x00080000, WsExNoActivate = 0x08000000;
@@ -33,6 +33,7 @@ internal sealed class ScopeOverlayWindow : Window
     public ScopeOverlayWindow(CrosshairStudioViewModel settings)
     {
         _settings = settings;
+        RenderOptions.SetBitmapScalingMode(_lensImage, BitmapScalingMode.HighQuality);
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true;
         Background = Brushes.Transparent; ShowInTaskbar = false; ShowActivated = false; Topmost = true; Focusable = false;
         Left = SystemParameters.VirtualScreenLeft; Top = SystemParameters.VirtualScreenTop;

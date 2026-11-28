@@ -16,7 +16,7 @@ using flowX.Models;
 
 namespace flowX.ViewModels;
 
-public sealed record CursorRole(string Label, string RegistryName);
+public sealed record CursorRole(string Label, string RegistryName, int? SystemCursorId = null);
 
 public sealed class CursorStudioViewModel : ViewModelBase
 {
@@ -48,14 +48,23 @@ public sealed class CursorStudioViewModel : ViewModelBase
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SystemParametersInfo(uint uiAction, uint uiParam, IntPtr pvParam, uint fWinIni);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr LoadCursorFromFile(string fileName);
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetSystemCursor(IntPtr cursor, uint id);
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyCursor(IntPtr cursor);
+
     private static readonly CursorRole[] AvailableRoles =
     [
-        new("Normal Select", "Arrow"), new("Help Select", "Help"), new("Working in Background", "AppStarting"),
-        new("Busy", "Wait"), new("Precision Select", "Crosshair"), new("Text Select", "IBeam"),
-        new("Handwriting", "NWPen"), new("Unavailable", "No"), new("Vertical Resize", "SizeNS"),
-        new("Horizontal Resize", "SizeWE"), new("Diagonal Resize 1", "SizeNWSE"),
-        new("Diagonal Resize 2", "SizeNESW"), new("Move", "SizeAll"), new("Alternate Select", "UpArrow"),
-        new("Link Select", "Hand")
+        new("Normal Select", "Arrow", 32512), new("Help Select", "Help"), new("Working in Background", "AppStarting", 32650),
+        new("Busy", "Wait", 32514), new("Precision Select", "Crosshair", 32515), new("Text Select", "IBeam", 32513),
+        new("Handwriting", "NWPen"), new("Unavailable", "No", 32648), new("Vertical Resize", "SizeNS", 32645),
+        new("Horizontal Resize", "SizeWE", 32644), new("Diagonal Resize 1", "SizeNWSE", 32642),
+        new("Diagonal Resize 2", "SizeNESW", 32643), new("Move", "SizeAll", 32646), new("Alternate Select", "UpArrow", 32516),
+        new("Link Select", "Hand", 32649)
     ];
 
     public CursorStudioViewModel()
@@ -98,6 +107,10 @@ public sealed class CursorStudioViewModel : ViewModelBase
         _downloadsWatcher = new FileSystemWatcher(downloads) { Filter = "*.*", NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size, EnableRaisingEvents = true };
         _downloadsWatcher.Created += (_, e) => QueueDownloadedCursor(e.FullPath);
         _downloadsWatcher.Renamed += (_, e) => QueueDownloadedCursor(e.FullPath);
+        SettingsViewModel.ThemeChanged += _ =>
+        {
+            foreach (var cursor in _allCursors) cursor.RefreshPreviewImage();
+        };
 
         _ = LoadCursorFolderAsync();
     }
@@ -380,13 +393,37 @@ public sealed class CursorStudioViewModel : ViewModelBase
     private void SetAsRole()
     {
         if (SelectedCursor is not { IsBuiltIn: false } cursor || SelectedRole is null) return;
+        string? previousValue;
         try
         {
+            using (var current = Registry.CurrentUser.OpenSubKey(@"Control Panel\Cursors"))
+                previousValue = current?.GetValue(SelectedRole.RegistryName)?.ToString();
             SaveOriginalSystemCursorScheme();
             using (var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Cursors", writable: true))
                 key!.SetValue(SelectedRole.RegistryName, cursor.Path, RegistryValueKind.String);
-            if (!SystemParametersInfo(SpiSetCursors, 0, IntPtr.Zero, SpifUpdateIniFile | SpifSendChange))
-                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+
+            var applied = false;
+            if (SelectedRole.SystemCursorId is int systemCursorId)
+            {
+                var nativeCursor = LoadCursorFromFile(cursor.Path);
+                if (nativeCursor != IntPtr.Zero)
+                {
+                    applied = SetSystemCursor(nativeCursor, (uint)systemCursorId);
+                    if (!applied) DestroyCursor(nativeCursor);
+                }
+            }
+            if (!applied) applied = SystemParametersInfo(SpiSetCursors, 0, IntPtr.Zero, SpifUpdateIniFile | SpifSendChange);
+            if (!applied)
+            {
+                var error = Marshal.GetLastWin32Error();
+                using (var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Cursors", writable: true))
+                {
+                    if (previousValue is null) key!.DeleteValue(SelectedRole.RegistryName, throwOnMissingValue: false);
+                    else key!.SetValue(SelectedRole.RegistryName, previousValue, RegistryValueKind.String);
+                }
+                SystemParametersInfo(SpiSetCursors, 0, IntPtr.Zero, SpifUpdateIniFile | SpifSendChange);
+                throw new System.ComponentModel.Win32Exception(error);
+            }
 
             using var stream = File.OpenRead(cursor.Path);
             _roleCursorPaths[SelectedRole.RegistryName] = cursor.Path;
